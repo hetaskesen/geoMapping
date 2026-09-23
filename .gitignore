@@ -22,3 +22,7 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Context files for AI review, not needed for production
+appContext.txt
+UI Design Attempt.pdf
