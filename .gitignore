@@ -26,3 +26,13 @@ dist-ssr
 # Context files for AI review, not needed for production
 appContext.txt
 UI Design Attempt.pdf
+
+# Local Telegram retrieval experiment
+.venv/
+.telegram-data/
+.env
+*.session*
+__pycache__/
+.backend-data/
+supabase/.temp/
+supabase/.branches/
