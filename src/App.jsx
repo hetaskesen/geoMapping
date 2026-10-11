@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import './App.css';
 import MapGraphic from './MapGraphic.jsx';
 import { normalizeTelegramLink } from './telegram.js';
+import { readProfile, setupError, supabase } from './lib/supabase.js';
+import { useAccount } from './lib/useAccount.js';
 const palettes = {
   Harbor: {
     background: '#f5f5f1',
@@ -58,16 +60,16 @@ function Icon({
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={paths[name] || paths.map} /></svg>;
 }
 function App() {
-  const [page, setPage] = useState(location.hash.slice(1) || (readSaved('textmapper-user', null) ? 'workspace' : 'home'));
+  const [page, setPage] = useState(location.hash.slice(1) || 'home');
   const [theme, setTheme] = useState(() => ({
     ...palettes.Harbor,
     ...readSaved('textmapper-colors', {})
   }));
-  const [user, setUser] = useState(() => readSaved('textmapper-user', null));
+  const { user, loading: authLoading, error: accountError, setUser } = useAccount();
   const [notice, setNotice] = useState('');
   useEffect(() => {
     const change = () => {
-      setPage(location.hash.slice(1) || (readSaved('textmapper-user', null) ? 'workspace' : 'home'));
+      setPage(location.hash.slice(1) || 'home');
       window.scrollTo(0, 0);
     };
     window.addEventListener('hashchange', change);
@@ -85,56 +87,51 @@ function App() {
   const go = p => {
     location.hash = p;
   };
-  const login = name => {
-    const next = {
-      name
-    };
-    setUser(next);
-    localStorage.setItem('textmapper-user', JSON.stringify(next));
-    go('workspace');
-  };
-  const logout = () => {
+  const logout = async () => {
+    const { error } = await supabase.auth.signOut();
+    if (error) { setNotice(error.message); return; }
     setUser(null);
-    localStorage.removeItem('textmapper-user');
     go('home');
   };
   const workspace = page === 'workspace';
   const accountPage = Boolean(user) && ['workspace', 'settings', 'plans'].includes(page);
   const currentPlan = user?.plan || 'Free';
-  const saveUser = next => {
-    setUser(next);
-    localStorage.setItem('textmapper-user', JSON.stringify(next));
-  };
-  const changePlan = plan => {
-    saveUser({ ...user, plan });
-    setNotice(`${plan} demo selected. No payment has been taken.`);
+  const saveUser = async next => {
+    try {
+      const { error } = await supabase.from('profiles').update({ name: next.name }).eq('id', user.id);
+      if (error) throw error;
+      setUser(await readProfile(user.id));
+      setNotice('Profile updated.');
+    } catch (error) { setNotice(error.message); }
   };
   const navigation = accountPage ? [['workspace', 'Workspace'], ['settings', 'Settings'], ['plans', 'Plans']] : links;
   return <div className={`app ${workspace ? 'workspace-app' : ''} ${accountPage ? 'account-app' : ''}`} style={Object.fromEntries(Object.entries(theme).map(([key, value]) => [`--${key}`, value]))}>
     <header className="site-header"><a className="brand" href="#home"><span className="brand-icon"><Icon name="layers" size={25} /></span>Geo Mapper<span className="brand-dot">.</span></a>
       <nav aria-label="Main navigation">{navigation.map(([id, label]) => <a key={id} className={page === id ? 'active' : ''} href={`#${id}`}>{label}</a>)}</nav>
-      <div className="header-actions">{user ? <><a className="text-link" href={accountPage ? "#plans" : "#workspace"}>{accountPage ? `${currentPlan} · Demo` : "My workspace"}</a><details className="account"><summary>{user.name.split(' ')[0]} <Icon name="chevron" size={14} /></summary><div className="dropdown"><a href="#settings">Settings</a><a href="#plans">Manage plan</a><button onClick={logout}>Log out</button></div></details></> : <><a className="text-link" href="#login">Log in</a><a className="button small" href="#signup">Get started <Icon name="arrow" size={15} /></a></>}</div>
+      <div className="header-actions">{user ? <><a className="text-link" href={accountPage ? "#plans" : "#workspace"}>{accountPage ? currentPlan : "My workspace"}</a><details className="account"><summary>{user.name.split(' ')[0]} <Icon name="chevron" size={14} /></summary><div className="dropdown"><a href="#settings">Settings</a><a href="#plans">Manage plan</a><button onClick={logout}>Log out</button></div></details></> : <><a className="text-link" href="#login">Log in</a><a className="button small" href="#signup">Get started <Icon name="arrow" size={15} /></a></>}</div>
     </header>
+    {accountError && <p className="section-wrap" role="alert">{accountError}</p>}
+    {authLoading && <p className="section-wrap" role="status">Loading your account…</p>}
     {page === 'home' && <main><section className="hero section-wrap"><div className="hero-copy"><div className="eyebrow"><span /> YOUR SOURCES. YOUR MAP.</div><h1>Your sources.<br />Events in <em>view.</em></h1><p className="lead">Choose the Telegram sources you trust. Geo Mapper is being built to turn their reports into an automatically updating map of events, ready to share with your community.</p><div className="button-row"><a className="button" href={user ? '#workspace' : '#signup'}>Try the workspace <Icon name="arrow" size={18} /></a><a className="secondary-link" href="#why-us">Discover Geo Mapper <span>↗</span></a></div><div className="hero-note"><span className="tiny-check">✓</span> You choose what to trust. Geo Mapper does not verify reports.</div></div><div className="hero-visual"><div className="map-topline"><span><span className="live-dot" /> From source reports to mapped events</span><Icon name="layers" size={17} /></div><MapGraphic /><div className="map-story"><span className="story-icon"><Icon name="pin" /></span><div><span className="micro-label">A SHARED VIEW OF EVENTS</span><strong>Your chosen sources, on one map.</strong></div><span className="story-count">04 <small>reports</small></span></div><div className="map-coordinate">EXAMPLE REPORTS <span>MAPBOX BASEMAP</span></div></div></section>
       <section className="principles section-wrap"><span className="eyebrow">FROM REPORTS TO EVENTS</span><div><Icon name="layers" /><h3>Choose your sources</h3><p>Start with links to the Telegram channels and groups you already follow.</p></div><div><Icon name="pin" /><h3>Follow new reports</h3><p>The planned service will locate reported events and update your map automatically.</p></div><div><Icon name="map" /><h3>Share one map</h3><p>Premium users will be able to share a snapshot. Viewers can sign up for free to follow later updates.</p></div></section>
       <section className="contact-section section-wrap" id="contact"><div><span className="eyebrow">LET’S CONNECT</span><h2>Following a region?<br />Tell us what you need.</h2><p>Help shape a map for the places and issues your community follows.</p></div><ContactForm onSent={() => setNotice('Your message has been saved locally. Email delivery is not connected yet.')} /></section>
     </main>}
     {page === 'why-us' && <main className="section-wrap page-content"><div className="page-heading"><div className="eyebrow">CHOSEN BY YOU. MAPPED FOR YOUR COMMUNITY.</div><h1>The sources you trust.<br />One shared <em>view.</em></h1><p className="lead">For communities and diaspora groups following conflicts, disasters, and local issues that receive little wider coverage. The goal is less time reading separate feeds and locating each report by hand.</p></div><Comparison /><div className="center-cta"><h2>Keep your community in the picture.</h2><a className="button" href="#signup">Set up your sources <Icon name="arrow" size={18} /></a></div></main>}
     {page === 'pricing' && <Pricing user={user} />}
-    {['signup', 'login'].includes(page) && <Auth key={page} signup={page === 'signup'} onLogin={login} />}
-    {page === 'workspace' && (user ? <Workspace notify={setNotice} plan={currentPlan} /> : <div className="gate section-wrap"><Icon name="map" size={42} /><h1>Your sources start here.</h1><p>Enter the demo workspace to explore your first map.</p><a className="button" href="#login">Log in to continue <Icon name="arrow" size={18} /></a></div>)}
+    {['signup', 'login'].includes(page) && <Auth key={page} signup={page === 'signup'} />}
+    {page === 'workspace' && !authLoading && (user ? <Workspace key={user.id} notify={setNotice} plan={currentPlan} /> : <div className="gate section-wrap"><Icon name="map" size={42} /><h1>Your sources start here.</h1><p>Log in to save your map and sources.</p><a className="button" href="#login">Log in to continue <Icon name="arrow" size={18} /></a></div>)}
     {page === 'colors' && <Colors theme={theme} setTheme={setTheme} notify={setNotice} />}
-    {['settings', 'plans'].includes(page) && (user ? page === 'plans' ? <Pricing user={user} onSelect={changePlan} /> : <main className="section-wrap page-content"><div className="page-heading"><span className="eyebrow">YOUR ACCOUNT</span><h1>Your <em>settings.</em></h1><p className="lead">Make yourself at home. Manage your profile and plan.</p></div><div className="account-settings"><form className="settings-card" onSubmit={e => {
+    {['settings', 'plans'].includes(page) && !authLoading && (user ? page === 'plans' ? <Pricing user={user} /> : <main className="section-wrap page-content"><div className="page-heading"><span className="eyebrow">YOUR ACCOUNT</span><h1>Your <em>settings.</em></h1><p className="lead">Make yourself at home. Manage your profile and plan.</p></div><div className="account-settings"><form className="settings-card" onSubmit={e => {
       e.preventDefault();
       const name = new FormData(e.currentTarget).get('name').trim();
-      if (name) { saveUser({ ...user, name }); setNotice('Profile updated.'); }
-    }}><h2>Profile</h2><label>Display name<input name="name" defaultValue={user.name} required maxLength={60} /></label><button className="button">Save profile</button><p className="muted">Demo preferences are stored in this browser.</p></form><section className="account-plan"><span className="eyebrow">YOUR PLAN</span><h2>{currentPlan}</h2><span className="badge">LOCAL DEMO</span><p>{currentPlan === 'Free' ? 'Start with one map and up to three Telegram sources. Explore Premium for more room to follow your sources.' : 'Your Premium demo allows unlimited saved source links. Multiple maps, sharing, and team features are coming soon.'}</p><a className="button" href="#plans">{currentPlan === 'Free' ? 'Explore Premium' : 'Manage plan'} <Icon name="arrow" size={18} /></a><small>No billing is connected. You can switch demo plans for free.</small></section></div></main> : <main className="gate section-wrap"><h1>Your account awaits.</h1><p>Log in to manage your profile and plan.</p><a className="button" href="#login">Log in</a></main>)}
+      if (name) saveUser({ ...user, name });
+    }}><h2>Profile</h2><label>Display name<input name="name" defaultValue={user.name} required maxLength={60} /></label><button className="button">Save profile</button><p className="muted">Your profile is saved to your account.</p></form><section className="account-plan"><span className="eyebrow">YOUR PLAN</span><h2>{currentPlan}</h2><span className="badge">ACCOUNT PLAN</span><p>{currentPlan === 'Free' ? 'Start with one map and up to three Telegram sources. Explore Premium for more room to follow your sources.' : 'Your Premium account allows unlimited saved source links. Multiple maps, sharing, and team features are coming soon.'}</p><a className="button" href="#plans">{currentPlan === 'Free' ? 'Explore Premium' : 'Manage plan'} <Icon name="arrow" size={18} /></a><small>Premium subscriptions are coming soon.</small></section></div></main> : <main className="gate section-wrap"><h1>Your account awaits.</h1><p>Log in to manage your profile and plan.</p><a className="button" href="#login">Log in</a></main>)}
     {!['home', 'why-us', 'pricing', 'signup', 'login', 'workspace', 'colors', 'settings', 'plans'].includes(page) && <main className="gate"><h1>Page not found.</h1><a href="#home" className="button">Back to overview</a></main>}
     {!workspace && !accountPage && <footer className="section-wrap"><a className="brand" href="#home"><Icon name="layers" size={20} />Geo Mapper.</a><span>Your trusted sources. A shared view of events.</span></footer>}
     {notice && <div className="toast" role="status">{notice}<button aria-label="Dismiss notification" onClick={() => setNotice('')}><Icon name="close" size={16} /></button></div>}
   </div>;
 }
-function Pricing({ user, onSelect }) {
+function Pricing({ user }) {
   const plans = [
     {
       name: 'Free', audience: 'For getting started', price: 'Free',
@@ -153,12 +150,11 @@ function Pricing({ user, onSelect }) {
     },
   ];
   return <main className="section-wrap page-content">
-    <div className="page-heading"><span className="eyebrow">{onSelect ? "MANAGE YOUR PLAN" : "ON YOUR OWN, OR TOGETHER"}</span><h1>A plan for your<br /><em>perspective.</em></h1><p className="lead">Start with Telegram. Choose a personal workspace or a plan for working together.</p><p className="muted">Demo plans only · no payment is required. Premium pricing and billing are coming soon. Switching plans changes your saved-source allowance; multiple maps, sharing, and collaboration are not available yet.</p></div>
+    <div className="page-heading"><span className="eyebrow">{user ? "YOUR PLAN" : "ON YOUR OWN, OR TOGETHER"}</span><h1>A plan for your<br /><em>perspective.</em></h1><p className="lead">Start with Telegram. Choose a personal workspace or a plan for working together.</p><p className="muted">Free accounts include one map and three Telegram sources. Premium pricing, billing, sharing, and collaboration are coming soon.</p></div>
     <div className="pricing-grid plans-grid">{plans.map((plan, index) => <article key={plan.name} className={`price-card ${index === 1 ? 'featured' : ''}`}>
       <span className="eyebrow">{plan.audience}</span><h2>{plan.name}</h2><div className="plan-price">{plan.price}</div><p>{plan.description}</p>
       <ul>{plan.features.map(feature => <li key={feature}><Icon name="check" size={17} />{feature}</li>)}</ul>
-      {onSelect ? <button className={`button ${(user.plan || 'Free') === plan.name ? 'outline' : ''}`} disabled={(user.plan || 'Free') === plan.name} onClick={() => onSelect(plan.name)}>{(user.plan || 'Free') === plan.name ? 'Current demo plan' : `Switch to ${plan.name} demo`}</button> : <a className="button" href={user ? '#plans' : '#signup'}>{user ? 'Manage plan' : index === 0 ? 'Try a free account' : 'Explore Premium demo'} <Icon name="arrow" size={15} /></a>}
-      {onSelect && index === 0 && <small className="plan-footnote">Switching to Free keeps existing sources. Remove extras to add new ones when you have three or more.</small>}
+      {user ? <button className="button outline" disabled>{user.plan === plan.name ? 'Current plan' : 'Coming soon'}</button> : <a className="button" href="#signup">{index === 0 ? 'Create a free account' : 'Start with Free'} <Icon name="arrow" size={15} /></a>}
     </article>)}</div>
     <section className="sharing-explainer"><span className="eyebrow">SHARED MAPS</span><h2>Share with Premium.<br />Follow updates for free.</h2><div className="sharing-columns"><div><h3>Premium map owners</h3><p>Individual and Business Premium users will be able to create share links. Each link captures the latest map update at the moment it is created.</p></div><div><h3>Visitors and free accounts</h3><p>Visitors see that snapshot without an account. Signing up for a free account unlocks subsequent updates as new reports are collected. Viewing later updates does not require Premium for now.</p></div></div><p className="muted">Sharing and automated collection are planned. This preview does not publish maps or collect live reports.</p></section>
   </main>;
@@ -199,19 +195,35 @@ function Comparison() {
     <table><thead><tr><th>Your workflow</th><th>Following sources manually</th><th className="highlight"><Icon name="layers" /> Planned Geo Mapper experience</th></tr></thead>
       <tbody>{rows.map(([feature, manual, planned]) => <tr key={feature}><th scope="row">{feature}</th><td>{manual}</td><td className="highlight">{planned}</td></tr>)}</tbody>
     </table>
-    <p className="table-note">These are planned capabilities. This UI currently saves source links locally; automatic collection, event mapping, and sharing are not connected.</p>
+    <p className="table-note">These are planned capabilities. Maps and source links are saved to your account. Automatic collection and sharing are not connected.</p>
     <div className="trust-note"><h3>You decide which sources to trust.</h3><p>Geo Mapper is designed to map reports from your chosen sources. It does not independently verify the reports or establish that an event occurred.</p></div>
   </div>;
 }
-function Auth({
-  signup,
-  onLogin
-}) {
-  return <main className="auth-layout section-wrap"><div className="auth-intro"><div className="eyebrow">A MAP OF WHAT MATTERS TO YOUR COMMUNITY</div><h1>Your sources.<br />Your <em>perspective.</em></h1><p className="lead">Bring the Telegram reports you follow into one geographic view. A free account will also let you follow updates beyond a shared map’s public snapshot.</p><div className="auth-map"><MapGraphic /></div></div><form className="auth-card" onSubmit={e => {
-      e.preventDefault();
-      const data = new FormData(e.currentTarget);
-      onLogin(signup ? data.get('name').trim() || 'Explorer' : data.get('email').split('@')[0]);
-    }}><span className="eyebrow">GEO MAPPER</span><h2>{signup ? 'Start exploring.' : 'Welcome back.'}</h2><p>{signup ? 'Set up your local demo workspace.' : 'Step back into your local demo workspace.'}</p>{signup && <label>Your name<input name="name" autoComplete="name" placeholder="Alex Taylor" required maxLength={60} /></label>}<label>Email address<input name="email" type="email" autoComplete="email" placeholder="you@example.com" required /></label><button className="button">{signup ? 'Create demo workspace' : 'Enter demo workspace'}<Icon name="arrow" size={18} /></button><small className="demo-note">Prototype only. No account is created and no email is sent. Your maps stay in this browser.</small><div className="auth-switch">{signup ? 'Already exploring?' : 'New around here?'} <a href={signup ? '#login' : '#signup'}>{signup ? 'Log in' : 'Get started'}</a></div></form></main>;
+function Auth({ signup }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [message, setMessage] = useState('');
+  const submit = async event => {
+    event.preventDefault();
+    if (!supabase || busy) return;
+    const values = new FormData(event.currentTarget);
+    setBusy(true); setError(''); setMessage('');
+    try {
+      const email = values.get('email').trim();
+      const password = values.get('password');
+      const result = signup
+        ? await supabase.auth.signUp({ email, password, options: {
+          data: { name: values.get('name').trim() },
+          emailRedirectTo: window.location.origin + window.location.pathname,
+        } })
+        : await supabase.auth.signInWithPassword({ email, password });
+      if (result.error) throw result.error;
+      if (signup && !result.data.session) setMessage('Check your email to confirm your account, then log in.');
+
+    } catch (failure) { setError(failure.message); }
+    finally { setBusy(false); }
+  };
+  return <main className="auth-layout section-wrap"><div className="auth-intro"><div className="eyebrow">A MAP OF WHAT MATTERS TO YOUR COMMUNITY</div><h1>Your sources.<br />Your <em>perspective.</em></h1><p className="lead">Save your map and chosen Telegram sources to your account.</p><div className="auth-map"><MapGraphic /></div></div><form className="auth-card" onSubmit={submit}><span className="eyebrow">GEO MAPPER</span><h2>{signup ? 'Start exploring.' : 'Welcome back.'}</h2><p>{signup ? 'Create your free account.' : 'Log in to your workspace.'}</p>{signup && <label>Your name<input name="name" autoComplete="name" required maxLength={60} /></label>}<label>Email address<input name="email" type="email" autoComplete="email" required /></label><label>Password<input name="password" type="password" autoComplete={signup ? 'new-password' : 'current-password'} minLength={6} required /></label>{(error || setupError) && <p role="alert">{error || setupError}</p>}{message && <p role="status">{message}</p>}<button className="button" disabled={busy || !supabase}>{busy ? 'Please wait…' : signup ? 'Create account' : 'Log in'}<Icon name="arrow" size={18} /></button><div className="auth-switch">{signup ? 'Already have an account?' : 'New around here?'} <a href={signup ? '#login' : '#signup'}>{signup ? 'Log in' : 'Get started'}</a></div></form></main>;
 }
 function Colors({
   theme,
@@ -248,9 +260,15 @@ function Colors({
 }
 function Workspace({ notify, plan }) {
   const sourceLimit = plan === 'Free' ? 3 : Infinity;
-  const [name, setName] = useState(() => readSaved('textmapper-map-name', 'My event map'));
-  // Preserve earlier text-source drafts; source links use a separate storage key.
-  const [sources, setSources] = useState(() => readSaved('textmapper-source-links', []));
+  const [name, setName] = useState('');
+  const [maps, setMaps] = useState([]);
+  const [mapId, setMapId] = useState(null);
+  const [sources, setSources] = useState([]);
+  const [events, setEvents] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [loadError, setLoadError] = useState('');
+  const [reload, setReload] = useState(0);
   const [selectedId, setSelectedId] = useState(null);
   const [adding, setAdding] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
@@ -259,12 +277,70 @@ function Workspace({ notify, plan }) {
   const [sourceError, setSourceError] = useState('');
   const source = sources.find(item => item.id === selectedId);
   useEffect(() => {
-    localStorage.setItem('textmapper-source-links', JSON.stringify(sources));
-  }, [sources]);
-  useEffect(() => {
-    localStorage.setItem('textmapper-map-name', JSON.stringify(name));
-  }, [name]);
-  const addSource = event => {
+    let active = true;
+    const load = async () => {
+      setLoading(true); setLoadError('');
+      try {
+        const { data: savedMaps, error: mapError } = await supabase.from('maps').select('id,name').order('created_at');
+        if (mapError) throw mapError;
+        const current = savedMaps.find(item => item.id === mapId) || savedMaps[0];
+        let savedSources = []; let savedEvents = [];
+        if (current) {
+          const { data, error } = await supabase.from('sources').select('id,title,url,status').eq('map_id', current.id).order('created_at');
+          if (error) throw error;
+          savedSources = data;
+          if (data.length) {
+            // Page through events; do not silently truncate at the API row limit.
+            for (let offset = 0; ; offset += 500) {
+              const { data: batch, error: eventError } = await supabase.from('events')
+                .select('id,title,latitude,longitude,messages!inner(source_id)')
+                .in('messages.source_id', data.map(item => item.id)).order('id').range(offset, offset + 499);
+              if (eventError) throw eventError;
+              savedEvents.push(...batch);
+              if (batch.length < 500) break;
+            }
+          }
+        }
+        if (active) {
+          setMaps(savedMaps); setMapId(current?.id || null); setName(current?.name || 'My event map');
+          setSources(savedSources); setEvents(savedEvents);
+        }
+      } catch (error) { if (active) setLoadError(error.message); }
+      finally { if (active) setLoading(false); }
+    };
+    load();
+    return () => { active = false; };
+  }, [mapId, reload]);
+  const createMap = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const { data, error } = await supabase.from('maps').insert({ name: 'My event map' }).select('id,name').single();
+      if (error) throw error;
+      setMapId(data.id); setReload(value => value + 1);
+    } catch (error) { setLoadError(error.message); }
+    finally { setBusy(false); }
+  };
+  const saveMapName = async () => {
+    const trimmed = name.trim();
+    if (!trimmed) { setName(maps.find(item => item.id === mapId)?.name || 'My event map'); return; }
+    if (trimmed === maps.find(item => item.id === mapId)?.name) return;
+    const { error } = await supabase.from('maps').update({ name: trimmed }).eq('id', mapId);
+    if (error) notify(error.message);
+    else { setMaps(items => items.map(item => item.id === mapId ? { ...item, name: trimmed } : item)); notify('Map name saved.'); }
+  };
+  const removeSource = async id => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const { error } = await supabase.from('sources').delete().eq('id', id);
+      if (error) throw error;
+      setSelectedId(null); setReload(value => value + 1);
+      notify('Source removed from your account.');
+    } catch (error) { notify(error.message); }
+    finally { setBusy(false); }
+  };
+  const addSource = async event => {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     const title = data.get('title').trim();
@@ -276,45 +352,53 @@ function Workspace({ notify, plan }) {
       return;
     }
     if (!title) { setSourceError('Enter a name for this source.'); return; }
-    if (sources.length >= sourceLimit) { setSourceError('Your Free plan allows up to 3 sources. Switch plans to add more.'); return; }
+    if (sources.length >= sourceLimit) { setSourceError('Your Free plan allows up to 3 sources. Premium subscriptions are coming soon.'); return; }
     if (sources.some(item => item.url === url)) { setSourceError('This source link is already on your map.'); return; }
-    const next = { id: crypto.randomUUID(), title, url };
-    setSources([...sources, next]);
-    setSelectedId(next.id);
-    setAdding(false);
-    setSourceError('');
-    notify('Telegram link saved on this device. Report collection is not connected yet.');
+    if (busy || !mapId) return;
+    setBusy(true);
+    try {
+      const { data: next, error } = await supabase.from('sources').insert({ map_id: mapId, title, url }).select('id,title,url,status').single();
+      if (error) throw error;
+      setSources(items => [...items, next]); setSelectedId(next.id); setAdding(false); setSourceError('');
+      notify('Telegram source saved to your account. Collection is not connected yet.');
+    } catch (error) { setSourceError(error.message); }
+    finally { setBusy(false); }
   };
+  if (loading && !mapId) return <main className="gate section-wrap" role="status">Loading your maps and sources…</main>;
+  if (loadError) return <main className="gate section-wrap"><p role="alert">{loadError}</p><button className="button" onClick={() => setReload(value => value + 1)}>Retry</button></main>;
+  if (!mapId) return <main className="gate section-wrap"><h1>Create your first map.</h1><p>Your map and sources will be saved to your account.</p><button className="button" disabled={busy} onClick={createMap}>{busy ? 'Creating…' : 'Create map'}</button></main>;
+  const points = events.map(event => ({ coordinates: [event.longitude, event.latitude], label: event.title, color: 'primary' }));
   return <main className={`workspace ${collapsed ? 'collapsed' : ''}`}>
     <aside className="workspace-sidebar">
-      <div className="workspace-title"><span className="eyebrow">YOUR WORKSPACE</span><label className="sr-only" htmlFor="map-name">Map name</label><input id="map-name" value={name} onChange={e => setName(e.target.value)} maxLength={70} /><span className="muted">Source links saved on this device</span></div>
+      <div className="workspace-title"><span className="eyebrow">YOUR WORKSPACE</span><label className="sr-only" htmlFor="map-name">Map name</label><input id="map-name" value={name} onChange={e => setName(e.target.value)} onBlur={saveMapName} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }} maxLength={70} /><span className="muted">Map and sources saved to your account</span></div>
+      {maps.length > 1 && <label>Map<select value={mapId} onChange={e => { setSelectedId(null); setMapId(e.target.value); }}>{maps.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>}
       <div className="source-heading"><h3>Your sources</h3><span>{sources.length} / {sourceLimit === Infinity ? '∞' : sourceLimit}</span></div>
-      <div className="source-list">{sources.map((item, index) => <button key={item.id} className={`source-item ${selectedId === item.id ? 'selected' : ''}`} onClick={() => setSelectedId(item.id)}><span className="source-number">{String(index + 1).padStart(2, '0')}</span><span><strong>{item.title}</strong><small>Not connected</small></span></button>)}</div>
+      <div className="source-list">{sources.map((item, index) => <button key={item.id} className={`source-item ${selectedId === item.id ? 'selected' : ''}`} onClick={() => setSelectedId(item.id)}><span className="source-number">{String(index + 1).padStart(2, '0')}</span><span><strong>{item.title}</strong><small>{item.status === 'imported' ? 'Imported' : item.status === 'failed' ? 'Import failed' : 'Awaiting collection'}</small></span></button>)}</div>
       {sources.length === 0 && <p className="source-empty">Add links to the Telegram channels or groups you have chosen to trust.</p>}
-      <button className="add-source" onClick={() => { setSourceError(''); setAdding(true); }} disabled={sources.length >= sourceLimit}><Icon name="plus" size={16} /> Add a Telegram source</button>
-      <small className="source-limit">{plan === 'Free' ? 'Free plan · up to 3 Telegram sources.' : `${plan} demo · unlimited saved sources.`}</small>
-      <div className="sidebar-bottom"><div><Icon name="layers" size={18} /><span>{plan} demo</span></div><p className="muted">Automatic updates are not connected.</p><a href="#plans">Manage plan <span>↗</span></a><button className="sharing-info" onClick={() => setShowSharing(true)}>Sharing · Premium <Icon name="arrow" size={14} /></button><div className="privacy">Local preview · no shared link yet</div></div>
+      <button className="add-source" onClick={() => { setSourceError(''); setAdding(true); }} disabled={busy || sources.length >= sourceLimit}><Icon name="plus" size={16} /> Add a Telegram source</button>
+      <small className="source-limit">{plan === 'Free' ? 'Free plan · up to 3 Telegram sources.' : `${plan} · unlimited saved sources.`}</small>
+      <div className="sidebar-bottom"><div><Icon name="layers" size={18} /><span>{plan}</span></div><p className="muted">Automatic updates are not connected.</p><a href="#plans">Manage plan <span>↗</span></a><button className="sharing-info" onClick={() => setShowSharing(true)}>Sharing · Premium <Icon name="arrow" size={14} /></button><div className="privacy">Private map · no shared link yet</div></div>
     </aside>
     <section className="map-workspace" aria-label="Map workspace">
       <div className="map-toolbar"><button className="icon-button" aria-label={collapsed ? 'Expand sources' : 'Collapse sources'} onClick={() => setCollapsed(!collapsed)}><Icon name="layers" /></button><div className="map-breadcrumb">My maps <span>/</span><strong>{name || 'Untitled map'}</strong></div><button className="tutorial-button" onClick={() => setShowHelp(!showHelp)}>ⓘ Tutorial</button><button className="button outline small" onClick={() => setShowSharing(true)}>Sharing · Premium</button></div>
-      <div className="map-canvas"><MapGraphic interactive points={[]} /><div className="map-status">Updates not connected <span>·</span> 0 events</div>
-        <div className="event-empty map-empty-summary"><Icon name="map" size={30} /><h2>{sources.length ? 'Your sources are saved.' : 'Start with sources you trust.'}</h2><p>{sources.length ? 'When collection and event mapping are connected, new reports from your sources will appear here. No reports have been fetched.' : 'Add a Telegram source to set up your map. This preview does not collect reports or locate events yet.'}</p>{!sources.length && <button className="button small" onClick={() => { setSourceError(''); setAdding(true); }}>Add your first Telegram source <Icon name="plus" size={16} /></button>}</div>
-        {source && <div className="place-card"><button className="place-close" aria-label="Close source details" onClick={() => setSelectedId(null)}><Icon name="close" size={16} /></button><span className="eyebrow">SELECTED SOURCE</span><h3>{source.title}</h3><a className="source-url" href={source.url} target="_blank" rel="noreferrer">Open source ↗</a><p>Not connected · no reports collected.</p><button className="reset-button" onClick={() => { setSources(sources.filter(item => item.id !== source.id)); setSelectedId(null); notify('Source link removed from this workspace.'); }}>Remove source</button></div>}
+      <div className="map-canvas"><MapGraphic interactive points={points} /><div className="map-status">Stored events <span>·</span> {events.length} events <button onClick={() => setReload(value => value + 1)}>Refresh</button></div>
+        {!events.length && <div className="event-empty map-empty-summary"><Icon name="map" size={30} /><h2>{sources.length ? 'Your sources are saved.' : 'Start with sources you trust.'}</h2><p>{sources.length ? 'No location events have been uploaded for this map yet. Uploaded events will appear here.' : 'Add a Telegram source to set up your map. Collection is not connected yet.'}</p>{!sources.length && <button className="button small" onClick={() => { setSourceError(''); setAdding(true); }}>Add your first Telegram source <Icon name="plus" size={16} /></button>}</div>}
+        {source && <div className="place-card"><button className="place-close" aria-label="Close source details" onClick={() => setSelectedId(null)}><Icon name="close" size={16} /></button><span className="eyebrow">SELECTED SOURCE</span><h3>{source.title}</h3><a className="source-url" href={source.url} target="_blank" rel="noreferrer">Open source ↗</a><p>{source.status === 'imported' ? 'Reports imported.' : 'Collection is not connected yet.'}</p><button className="reset-button" disabled={busy} onClick={() => removeSource(source.id)}>Remove source</button></div>}
 
       </div>
     </section>
-    {showHelp && <div className="help-panel"><button className="place-close" aria-label="Close tutorial" onClick={() => setShowHelp(false)}><Icon name="close" /></button><span className="eyebrow">FROM SOURCES TO EVENTS</span><h2>Choose your sources.</h2><ol><li>Name the map for the region or issue you follow.</li><li>Add links to Telegram channels or groups you have decided to trust.</li><li>The planned service will check for new reports, locate the events, and update your map.</li><li>Premium users will be able to create share links. Visitors see the latest update at link creation; signing up for free unlocks later updates.</li></ol><p className="muted">This preview saves links locally. Collection, event mapping, and sharing are not connected. Reports will not be independently verified.</p><button className="button small" onClick={() => setShowHelp(false)}>Got it <Icon name="arrow" size={16} /></button></div>}
+    {showHelp && <div className="help-panel"><button className="place-close" aria-label="Close tutorial" onClick={() => setShowHelp(false)}><Icon name="close" /></button><span className="eyebrow">FROM SOURCES TO EVENTS</span><h2>Choose your sources.</h2><ol><li>Name the map for the region or issue you follow.</li><li>Add links to Telegram channels or groups you have decided to trust.</li><li>The planned service will check for new reports, locate the events, and update your map.</li><li>Premium users will be able to create share links. Visitors see the latest update at link creation; signing up for free unlocks later updates.</li></ol><p className="muted">Your map and sources are saved to your account. Automated collection and sharing are not connected. Reports will not be independently verified.</p><button className="button small" onClick={() => setShowHelp(false)}>Got it <Icon name="arrow" size={16} /></button></div>}
     {showSharing && <SharingDialog onClose={() => setShowSharing(false)} />}
-    {adding && <SourceDialog onClose={() => setAdding(false)} onSubmit={addSource} error={sourceError} />}
+    {adding && <SourceDialog onClose={() => setAdding(false)} onSubmit={addSource} error={sourceError} busy={busy} />}
   </main>;
 }
-function SourceDialog({ onClose, onSubmit, error }) {
+function SourceDialog({ onClose, onSubmit, error, busy }) {
   const dialog = useRef(null);
   useEffect(() => {
     const element = dialog.current;
     element.showModal();
     return () => element.close();
   }, []);
-  return <dialog className="modal source-dialog" ref={dialog} onCancel={onClose} aria-labelledby="source-title"><form onSubmit={onSubmit}><button type="button" className="place-close" aria-label="Close add source" onClick={onClose}><Icon name="close" /></button><span className="eyebrow">CHOSEN BY YOU</span><h2 id="source-title">Add a Telegram source.</h2><label>Source name<input name="title" required maxLength={80} autoFocus placeholder="Name of the Telegram channel or group" /></label><label>Telegram link<input name="url" type="url" required placeholder="https://t.me/channel_name" aria-describedby="source-help" /></label><p id="source-help" className="muted">Telegram only for this initial version. Paste a channel, group, or invite link. Saving a private-group link does not grant access; links are saved locally and no content is fetched in this preview.</p>{error && <p className="form-error" role="alert">{error}</p>}<button className="button">Save Telegram source <Icon name="plus" size={16} /></button></form></dialog>;
+  return <dialog className="modal source-dialog" ref={dialog} onCancel={onClose} aria-labelledby="source-title"><form onSubmit={onSubmit}><button type="button" className="place-close" aria-label="Close add source" onClick={onClose}><Icon name="close" /></button><span className="eyebrow">CHOSEN BY YOU</span><h2 id="source-title">Add a Telegram source.</h2><label>Source name<input name="title" required maxLength={80} autoFocus placeholder="Name of the Telegram channel or group" /></label><label>Telegram link<input name="url" type="url" required placeholder="https://t.me/channel_name" aria-describedby="source-help" /></label><p id="source-help" className="muted">Telegram only for this initial version. Paste a channel, group, or invite link. Saving a private-group link does not grant access. Links are saved to your account; collection is not connected yet.</p>{error && <p className="form-error" role="alert">{error}</p>}<button className="button" disabled={busy}>{busy ? 'Saving…' : 'Save Telegram source'} <Icon name="plus" size={16} /></button></form></dialog>;
 }
 export default App;

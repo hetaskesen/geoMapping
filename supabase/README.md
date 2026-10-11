@@ -17,8 +17,7 @@ to browser clients. Deleting a map or source cascades to messages and events.
 
 Raw message text/JSON is reserved for workers. Browsers can read message IDs and
 source IDs for event ownership, and their own extracted events. No events are
-generated merely by saving a source. PostGIS, ingestion workers, real frontend
-login, billing, team membership, and immutable share snapshots are later work.
+generated merely by saving a source. PostGIS, ingestion workers, billing, team membership, and immutable share snapshots are later work.
 Business currently has the same single-owner access as Individual.
 
 ## Deployment
@@ -61,11 +60,10 @@ Use Supabase Auth for signup/login, then its Data API with the user's access
 token and the project publishable key. The publishable key can be used in the
 browser; secret/service-role keys belong only in a worker or server environment.
 Never put them in `VITE_` variables. The existing SQLite API and Telegram pilot
-continue to use local databases. This migration does not move their data or
-switch React away from localStorage.
+continue to use local databases. This migration does not move their data. React now uses Supabase Auth and the
+Data API for profiles, maps, sources, and reading stored events.
 
-Pending integration includes Supabase Auth, database persistence for maps and
-sources, and a server-only Telegram importer with upserts keyed by
+Pending integration includes a server-only Telegram importer with upserts keyed by
 `(source_id, channel_id, message_id)`. Extraction requires event invalidation
 when messages change. Sharing requires immutable event revisions and frozen
 share snapshots.

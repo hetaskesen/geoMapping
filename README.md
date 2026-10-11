@@ -1,16 +1,16 @@
 # Geo Mapper
 
-Current State: A responsive React UI
+Current State: React UI with Supabase Auth and account-scoped maps/sources
 
 A Supabase backend schema with Auth profiles, owned maps/sources, worker messages,
 events, row level security, and Free-plan limits is defined in
 [`supabase/`](supabase/README.md), alongside deployment and database test
-instructions. React integration is pending.
+instructions. React uses Supabase Auth and the Data API for profiles, maps, sources, and stored events.
 
 A local Python API and SQLite foundation is implemented in [`backend/`](backend/README.md).
 It supports account-scoped maps and Telegram sources, Free-plan limits, and
 repeatable imports of the Telegram pilot database. It is not connected to the
-React demo. The backend guide documents setup, endpoints, and tests.
+React application. The backend guide documents setup, endpoints, and tests.
 
 ## Run locally
 
@@ -50,21 +50,51 @@ allows **5,000 web map loads per month**.
 - `/#home`: overview, Mapbox basemap with sample reports, and contact draft form
 - `/#why-us`: manual workflow and planned automated workflow comparison
 - `/#pricing`: Free, Individual Premium, and Business Premium plans, plus shared-map access rules
-- `/#signup` and `/#login`: local demo workspace entry
+- `/#signup` and `/#login`: Supabase email/password authentication
 - `/#workspace`: editable map name, Telegram source-link form, source list and details, empty event state, zoom, and tutorial
 - `/#colors`: unlinked design test page with three palette presets, individual color pickers, live app preview, reset, and CSS export
-- `/#settings`: local display name and current plan
-- `/#plans`: signed-in demo plan switching between Free, Individual Premium, and Business Premium
+- `/#settings`: account display name and database plan
+- `/#plans`: current account plan and upcoming Premium options
 
-Colors, demo profile, map name, sources, and contact drafts persist in localStorage on the current browser. Open `/#colors` directly to experiment without changing code; color customization is hidden from navigation, settings, and the footer. Default palettes are defined in `src/App.jsx`; styles use shared CSS variables.
+Colors and contact drafts remain in localStorage on the current browser. Maps,
+sources, and profile names are saved to Supabase for the authenticated account.
+Earlier demo records are preserved in localStorage but are not automatically
+imported. Plan selection comes from the database; browsers cannot change plans.
+Premium billing, sharing, and collaboration remain unimplemented.
 
-This is a frontend prototype. Authentication, contact delivery, subscriptions, automatic place extraction, and sharing are not connected. Public pages use a Mapbox basemap with clearly labeled example reports; the workspace uses a pannable, zoomable Mapbox map with no fabricated events. Signed-in users land in the workspace when opening the app without a hash. Workspace, Settings, and Plans use account navigation; the logo opens the public home page. Demo plan selection persists with the local profile. Premium demos allow unlimited saved source links; switching back to Free preserves existing links but blocks additions at three or more. Billing, multiple maps, sharing, and collaboration remain unimplemented. The workspace starts with no events and saves source URLs only; adding a link does not fetch content or create a map point. The Free plan retains the three-source limit. The initial source form accepts Telegram links only; existing saved non-Telegram links are preserved and can be removed. Earlier text-source drafts remain untouched in their original localStorage key; URL sources use `textmapper-source-links`. This is before the text scrapping which will be done later on with actual sources.
+## Supabase website setup
+
+Apply the existing migration as described in `supabase/README.md`. Add
+`VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` to `.env.local` for local
+use and to the Render Static Site environment for deployment. Restart Vite after
+local changes and rebuild/redeploy after hosted changes. Only publishable (or
+legacy anon) keys belong in the browser; never use secret/service-role credentials.
+
+In Supabase Authentication > URL Configuration, set Site URL to your deployed
+website origin and allow that origin plus your local development origin (usually
+`http://localhost:5173`). Signup uses email/password; with confirmation enabled,
+confirm the email before logging in. Existing demo credentials are not accounts.
+
+Create the first map in the workspace, rename it (blur the input or press Enter),
+and add Telegram sources. Refreshing the browser or signing in on another device
+loads the same account's data. Free quotas are enforced by database triggers.
+The workspace reads stored events in pages and displays longitude/latitude pins;
+its Refresh button reloads uploaded events. No automatic collection or uploader
+is implemented yet. Saving a source alone does not create reports or pins.
+
+Manual integration check: sign up, confirm email, log in, create/rename a map,
+add three sources, reload, and verify persistence. Confirm a fourth source is
+blocked; delete a source and add another. Save a profile name, log out and back
+in, and verify it persists. A second account must start with its own empty map
+list. Test an invalid password and a missing environment configuration for clear
+errors. For existing uploaded events, verify pins and counts after Refresh.
 
 ## Checks
 
 ```sh
 npm run build
 npm run lint
+npm test
 ```
 
 ## Confirmed product decisions

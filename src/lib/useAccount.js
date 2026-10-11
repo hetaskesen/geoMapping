@@ -1,0 +1,38 @@
+import { useEffect, useState } from 'react';
+import { readProfile, setupError, supabase } from './supabase.js';
+
+export function useAccount() {
+  const [account, setAccount] = useState({ user: null, loading: Boolean(supabase), error: setupError });
+  useEffect(() => {
+    if (!supabase) return;
+    let active = true;
+    let revision = 0;
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      const current = ++revision;
+      // Run database queries outside the synchronous auth callback.
+      setTimeout(async () => {
+        if (!active || current !== revision) return;
+        if (!session) {
+          setAccount({ user: null, loading: false, error: '' });
+          return;
+        }
+        try {
+          let user = await readProfile(session.user.id);
+          if (user.name === 'New user' && session.user.user_metadata?.name) {
+            const { error } = await supabase.from('profiles').update({ name: session.user.user_metadata.name }).eq('id', user.id);
+            if (error) throw error;
+            user = await readProfile(user.id);
+          }
+          if (active && current === revision) {
+            setAccount({ user, loading: false, error: '' });
+            if (['SIGNED_IN', 'INITIAL_SESSION'].includes(event) && (!location.hash || ['#login', '#signup'].includes(location.hash) || location.hash.includes('access_token='))) location.hash = 'workspace';
+          }
+        } catch (error) {
+          if (active && current === revision) setAccount({ user: null, loading: false, error: error.message });
+        }
+      }, 0);
+    });
+    return () => { active = false; subscription.unsubscribe(); };
+  }, []);
+  return { ...account, setUser: user => setAccount({ user, loading: false, error: '' }) };
+}

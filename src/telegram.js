@@ -12,9 +12,15 @@ export function normalizeTelegramLink(value) {
       url.username || url.password || url.port || !url.pathname.replaceAll('/', '').trim()) {
     throw new Error(message);
   }
-  url.protocol = 'https:';
-  url.hostname = 't.me';
-  url.hash = '';
-  url.pathname = url.pathname.replace(/\/+$/, '');
-  return url.href;
+  const path = url.pathname.replace(/\/+$/, '').slice(1);
+  const reserved = new Set(['share', 'proxy', 'socks', 'login', 'joinchat']);
+  let canonical;
+  if (/^\+[A-Za-z0-9_-]+$/.test(path) || /^joinchat\/[A-Za-z0-9_-]+$/.test(path)) {
+    canonical = path;
+  } else if (/^[a-z][a-z0-9_]{3,31}$/i.test(path) && !reserved.has(path.toLowerCase())) {
+    canonical = path.toLowerCase();
+  } else {
+    throw new Error(message);
+  }
+  return `https://t.me/${canonical}`;
 }
