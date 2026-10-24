@@ -1,0 +1,72 @@
+"""Check quota SQL and concurrent inserts in a disposable PostgreSQL database.
+
+Requires local PostgreSQL binaries and psql. The minimal auth schema emulates
+Supabase's auth.uid() and roles; no hosted project or credentials are used.
+Run: python3 supabase/tests/check_limits.py
+"""
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+import argparse
+import os
+import sys
+import subprocess
+import tempfile
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument('--telegram', action='store_true', help='Also run mocked Telegram API/worker integration tests (use the project venv)')
+args = parser.parse_args()
+
+ROOT = Path(__file__).resolve().parents[2]
+BIN = Path(subprocess.check_output(['pg_config', '--bindir'], text=True).strip())
+
+def run(args, **kwargs):
+    result = subprocess.run(args, text=True, capture_output=True, **kwargs)
+    if result.returncode:
+        raise RuntimeError(result.stderr)
+    return result
+
+with tempfile.TemporaryDirectory(prefix='geomapper-quota-') as directory:
+    temp = Path(directory)
+    data = temp / 'data'
+    run([str(BIN / 'initdb'), '-D', str(data), '-A', 'trust', '--no-locale', '-E', 'UTF8'])
+    run([str(BIN / 'pg_ctl'), '-D', str(data), '-l', str(temp / 'postgres.log'), '-o', f'-k {temp} -h "" -p 55439', '-w', 'start'])
+    try:
+        command = ['psql', '-X', '-h', str(temp), '-p', '55439', '-d', 'postgres', '-v', 'ON_ERROR_STOP=1', '-At']
+        def sql(query, check=True):
+            result = subprocess.run(command, input=query, text=True, capture_output=True)
+            if check and result.returncode:
+                raise RuntimeError(result.stderr)
+            return result
+        sql('''create role anon; create role authenticated; create role service_role bypassrls;
+            create schema auth; create table auth.users (id uuid primary key);
+            create function auth.uid() returns uuid language sql stable as $$
+              select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid
+            $$;
+            grant usage on schema auth to authenticated;
+        ''')
+        for path in sorted((ROOT / 'supabase/migrations').glob('*.sql')):
+            sql(path.read_text())
+        for file in ['ownership.sql', 'limits.sql', 'telegram_imports.sql']:
+            sql((ROOT / 'supabase/tests' / file).read_text())
+            print(f'{file}: passed')
+        if args.telegram:
+            environment = dict(os.environ, DATABASE_URL=f'host={temp} port=55439 dbname=postgres')
+            result = run([sys.executable, '-m', 'unittest', 'backend.test_telegram', '-v'], cwd=ROOT, env=environment)
+            print(result.stderr.strip())
+        owner = '44444444-4444-4444-8444-444444444444'
+        sql(f"insert into auth.users(id) values ('{owner}');")
+        def concurrent_request(query):
+            return sql(f"begin; set local role authenticated; select set_config('request.jwt.claim.sub', '{owner}', true); {query}; select pg_sleep(0.05); commit;", check=False)
+        with ThreadPoolExecutor(max_workers=6) as pool:
+            results = list(pool.map(lambda n: concurrent_request(f"insert into public.maps(name) values ('Map {n}')"), range(6)))
+        assert sum(result.returncode == 0 for result in results) == 1
+        assert all('The Free plan allows one map.' in result.stderr for result in results if result.returncode)
+        assert sql(f"select count(*) from public.maps where owner_id = '{owner}'").stdout.strip() == '1'
+        with ThreadPoolExecutor(max_workers=6) as pool:
+            results = list(pool.map(lambda n: concurrent_request(f"insert into public.sources(map_id,title,url) select id,'News {n}','https://t.me/concurrent_news_{n}' from public.maps"), range(6)))
+        assert sum(result.returncode == 0 for result in results) == 3
+        assert all('The Free plan allows three sources per map.' in result.stderr for result in results if result.returncode)
+        assert sql('select count(*) from public.sources').stdout.strip() == '3'
+        print('Six concurrent database requests: one map and three sources accepted; excess requests rejected.')
+    finally:
+        run([str(BIN / 'pg_ctl'), '-D', str(data), '-m', 'immediate', '-w', 'stop'])

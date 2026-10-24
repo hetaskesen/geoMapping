@@ -110,7 +110,19 @@ npm test
 
 Premium amounts and billing periods are undecided and shown as coming soon. When sharing is connected, each link needs an immutable cutoff identifying the latest update at creation. Enforce Premium ownership for link creation and viewer authentication for later updates on the server, not just in the UI. Existing links must retain their cutoff as scraping adds new events.
 
+## Telegram account connections
+
+The workspace supports connecting each user’s Telegram account and importing
+1–30 days from public channels or private channels they already belong to.
+Run the connection API and worker using the [server setup guide](supabase/README.md#telegram-accounts-and-website-imports).
+
 ## Telegram retrieval pilot
+
+The location extraction proof of concept is in
+[`location_poc/`](location_poc/README.md). It reads this pilot's SQLite output and
+runs spaCy → libpostal → geopy/Nominatim to produce message/location/coordinate
+JSONL with ambiguous matches retained for review. Setup and usage are documented
+there; it is separate from the React UI and backend event storage.
 
 The local Python script targets `https://t.me/KurdishFrontNews`. Its first authenticated
 run fixes a start time seven days earlier in UTC. Later runs preserve that date and

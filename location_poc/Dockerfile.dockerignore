@@ -1,0 +1,4 @@
+**
+!location_poc/
+!location_poc/**
+location_poc/__pycache__/

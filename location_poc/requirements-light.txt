@@ -1,0 +1,3 @@
+# Fast first test without native libpostal and its multi-GB model data.
+spacy>=3.8,<3.9
+geopy>=2.4,<3

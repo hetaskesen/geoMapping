@@ -1,0 +1,24 @@
+import { useEffect, useState } from 'react';
+import MapGraphic from './MapGraphic.jsx';
+import { setupError, supabase } from './lib/supabase.js';
+
+export default function SharedMap({ token, user }) {
+  const [data, setData] = useState(null);
+  const [error, setError] = useState('');
+  const [revision, setRevision] = useState(0);
+  useEffect(() => {
+    let active = true;
+    if (!supabase) return;
+    supabase.rpc('read_map_share', { share_token: token }).then(({ data, error }) => {
+      if (!active) return;
+      if (error) { setError(error.message); return; }
+      setError(''); setData(data);
+    }).catch(error => { if (active) setError(error.message); });
+    return () => { active = false; };
+  }, [token, user?.id, revision]);
+  const rememberMap = () => sessionStorage.setItem('geomapper-return-share', token);
+  if (error || setupError) return <main className="gate section-wrap"><p role="alert">{error || setupError}</p><button className="button" onClick={() => setRevision(value => value + 1)}>Retry</button></main>;
+  if (!data) return <main className="gate section-wrap" role="status">Loading shared map…</main>;
+  const points = data.events.map(event => ({ coordinates: [event.longitude, event.latitude], label: event.title, color: 'primary' }));
+  return <main className="section-wrap page-content"><div className="page-heading"><span className="eyebrow">SHARED MAP</span><h1>{data.name}</h1><p>{data.snapshot ? `Snapshot shared ${new Date(data.shared_at).toLocaleString()}` : 'Current events from this shared map'} · {data.events.length} events</p>{data.snapshot ? <p><a href="#login" onClick={rememberMap}>Log in</a> or <a href="#signup" onClick={rememberMap}>create a free account</a> to see later updates.</p> : <button className="button small" onClick={() => setRevision(value => value + 1)}>Refresh events</button>}</div><div className="shared-map-canvas"><MapGraphic interactive points={points} /></div>{!data.events.length && <p>No events have been uploaded for this view yet.</p>}<p className="muted">These are source reports. Geo Mapper does not independently verify them.</p></main>;
+}

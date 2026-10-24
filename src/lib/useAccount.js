@@ -25,7 +25,11 @@ export function useAccount() {
           }
           if (active && current === revision) {
             setAccount({ user, loading: false, error: '' });
-            if (['SIGNED_IN', 'INITIAL_SESSION'].includes(event) && (!location.hash || ['#login', '#signup'].includes(location.hash) || location.hash.includes('access_token='))) location.hash = 'workspace';
+            if (['SIGNED_IN', 'INITIAL_SESSION'].includes(event) && (!location.hash || ['#login', '#signup'].includes(location.hash) || location.hash.includes('access_token='))) {
+              const returnShare = sessionStorage.getItem('geomapper-return-share');
+              sessionStorage.removeItem('geomapper-return-share');
+              location.hash = returnShare ? `share/${returnShare}` : 'workspace';
+            }
           }
         } catch (error) {
           if (active && current === revision) setAccount({ user: null, loading: false, error: error.message });

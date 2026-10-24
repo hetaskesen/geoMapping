@@ -1821,3 +1821,15 @@ td {
 .event-empty.map-empty-summary h2 { font-size: 19px; }
 .event-empty.map-empty-summary p { margin-top: 7px; }
 .map-canvas:has(.place-card) .map-empty-summary { display: none; }
+
+.shared-map-canvas { height: min(65vh, 650px); min-height: 300px; position: relative; }
+.shared-map-canvas .map-art { height: 100%; }
+.sharing-info:disabled, .map-toolbar button:disabled { opacity: .55; cursor: not-allowed; }
+
+.workspace-sidebar { overflow-y: auto; min-height: 0; }
+.telegram-connection { padding: 16px 0; border-bottom: 1px solid var(--muted); }
+.telegram-connection h3 { margin: 0 0 8px; }
+.telegram-connection p { font-size: 13px; overflow-wrap: anywhere; }
+.telegram-connection label { display: grid; gap: 6px; margin-bottom: 12px; font-size: 13px; }
+.telegram-connection input { width: 100%; min-width: 0; padding: 9px; border: 1px solid var(--muted); border-radius: 6px; background: var(--background); color: var(--text); }
+.telegram-connection .reset-button { display: block; margin-top: 10px; }

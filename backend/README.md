@@ -67,7 +67,10 @@ IDs. Deleted Telegram posts are not detected.
 
 Messages retain text, timestamps, original links, media type, and raw JSON.
 Raw messages are not exposed by the API. Events reference messages and require
-valid coordinates. Extraction is not implemented: imports never invent map points.
+valid coordinates. Imports never invent map points. A separate
+[`location extraction POC`](../location_poc/README.md) reads the pilot database
+and produces JSONL using spaCy, libpostal, and Nominatim; it is not yet connected
+to these event rows.
 A future worker must invalidate or recompute events when source text changes;
 the importer currently preserves event rows.
 

@@ -43,8 +43,8 @@ set local role authenticated;
 do $$ begin
   if (select count(*) from public.events) <> 1 then raise exception 'Owner cannot read event'; end if;
   begin
-    perform text from public.messages;
-    raise exception 'Raw text exposed';
+    perform raw_json from public.messages;
+    raise exception 'Raw JSON exposed';
   exception when insufficient_privilege then null;
   end;
 end $$;

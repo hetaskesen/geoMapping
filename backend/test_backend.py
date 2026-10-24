@@ -1,3 +1,4 @@
+from concurrent.futures import ThreadPoolExecutor
 import io
 import json
 from pathlib import Path
@@ -52,6 +53,38 @@ class BackendTests(unittest.TestCase):
         self.assertEqual(self.request('DELETE', path + '/sources/' + source['id'])[0], 200)
         self.assertEqual(self.request('POST', path + '/sources', {'title': 'Fourth', 'url': 'https://t.me/news_4'})[0], 201)
 
+    def test_request_cannot_override_free_plan(self):
+        path = self.create_map()
+        for index in range(3):
+            self.assertEqual(self.request('POST', path + '/sources', {
+                'title': 'News', 'url': f'https://t.me/news_{index}',
+                'plan': 'business', 'owner_id': 'another-account',
+            })[0], 201)
+        self.assertEqual(self.request('POST', '/api/maps', {
+            'name': 'Extra', 'plan': 'business',
+        })[0], 403)
+        self.assertEqual(self.request('POST', path + '/sources', {
+            'title': 'Extra', 'url': 'https://t.me/news_extra', 'plan': 'business',
+        })[0], 403)
+        self.assertEqual(self.request('GET', '/api/me')[1]['plan'], 'free')
+
+    def test_concurrent_map_creation_cannot_exceed_quota(self):
+        with ThreadPoolExecutor(max_workers=6) as pool:
+            results = list(pool.map(lambda index: self.request('POST', '/api/maps', {
+                'name': f'Map {index}',
+            })[0], range(6)))
+        self.assertEqual(sorted(results), [201, 403, 403, 403, 403, 403])
+        self.assertEqual(len(self.request('GET', '/api/maps')[1]['items']), 1)
+
+    def test_concurrent_source_creation_cannot_exceed_quota(self):
+        path = self.create_map()
+        with ThreadPoolExecutor(max_workers=6) as pool:
+            results = list(pool.map(lambda index: self.request('POST', path + '/sources', {
+                'title': f'Source {index}', 'url': f'https://t.me/news_{index}',
+            })[0], range(6)))
+        self.assertEqual(sorted(results), [201, 201, 201, 403, 403, 403])
+        self.assertEqual(len(self.request('GET', path + '/sources')[1]['items']), 3)
+
     def test_validation_and_persistence(self):
         self.assertEqual(self.request('POST', '/api/maps', raw=b'{')[0], 400)
         self.assertEqual(self.request('POST', '/api/maps', raw=b'[]')[0], 400)
@@ -87,10 +120,16 @@ class BackendTests(unittest.TestCase):
         self.assertEqual(self.db.execute('SELECT count(*) FROM messages').fetchone()[0], 0)
         self.assertEqual(self.db.execute('SELECT count(*) FROM events').fetchone()[0], 0)
 
-    def test_premium_allows_multiple_maps(self):
-        _, premium = provision(self.db, 'Premium', 'individual')
-        for index in range(2):
-            self.assertEqual(self.request('POST', '/api/maps', {'name': str(index)}, token=premium)[0], 201)
+    def test_premium_allows_multiple_maps_and_more_sources(self):
+        for plan in ('individual', 'business'):
+            _, premium = provision(self.db, 'Premium', plan)
+            for index in range(2):
+                status, mapped = self.request('POST', '/api/maps', {'name': str(index)}, token=premium)
+                self.assertEqual(status, 201)
+                for source in range(4):
+                    self.assertEqual(self.request('POST', '/api/maps/' + mapped['id'] + '/sources', {
+                        'title': 'News', 'url': f'https://t.me/news_{source}',
+                    }, token=premium)[0], 201)
 
 
 if __name__ == '__main__':
