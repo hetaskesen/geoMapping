@@ -115,6 +115,17 @@ Premium amounts and billing periods are undecided and shown as coming soon. When
 The workspace supports connecting each user’s Telegram account and importing
 1–30 days from public channels or private channels they already belong to.
 Run the connection API and worker using the [server setup guide](supabase/README.md#telegram-accounts-and-website-imports).
+The worker queues another rolling 1–30 day import five minutes after a successful
+import completes (`--refresh-interval`, minimum 60 seconds). Keep the worker running
+for periodic refresh; `--once` handles at most one job. Temporary network errors, timeouts, Telegram server errors, and rate limits are
+retried automatically up to five times (60, 120, 240, 480, and 960 seconds;
+Telegram's requested wait is always respected). Retry timing survives restarts.
+Access/configuration errors and exhausted retries require attention.
+Apply `20261030000000_telegram_retries.sql` before starting the updated worker. Disconnecting stops future refreshes.
+A database advisory lock prevents overlapping workers and releases on process exit;
+restart the worker to requeue interrupted jobs. Message upserts make replay safe.
+Use a process supervisor to restart the worker after crashes. Refresh rescans the
+selected window, updates edits, and retains older rows; it does not detect deletions.
 
 ## Telegram retrieval pilot
 
@@ -156,7 +167,12 @@ and message IDs, UTC timestamps, text/captions, edit dates, original links, medi
 types, and raw Telegram message JSON. Media files are not downloaded. Each scan
 upserts by channel/message ID to prevent duplicates and update edits. Interrupted
 scans retain saved rows and restart scanning on the next run. The `settings` table
-records the fixed start time and last completed scan.
+records the fixed start time and last completed scan. A local file lock rejects
+concurrent pilot runs before opening the Telegram session (Unix systems).
+
+Offline checks: `.venv/bin/python -m unittest scripts.test_pull_telegram backend.test_telegram`.
+Worker scheduling/recovery integration tests require a migrated disposable
+`DATABASE_URL`; they are skipped when it is absent.
 
 This small pilot rescans the entire saved date range on refresh. Incremental
 synchronization and deletion handling are deferred; deleted posts may remain in

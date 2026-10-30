@@ -45,6 +45,39 @@ async def collect(client, job):
     return messages
 
 
+def schedule_refreshes(db, interval):
+    # The worker advisory lock serializes scheduling; the partial unique index
+    # also protects against a concurrently submitted import.
+    db.execute("""insert into public.telegram_imports(source_id, days, connection_id)
+        select j.source_id, j.days, j.connection_id
+        from public.telegram_imports j
+        join public.sources s on s.id=j.source_id
+        join public.maps m on m.id=s.map_id
+        join private.telegram_connections c on c.owner_id=m.owner_id and c.id=j.connection_id
+        where j.status='completed'
+          and j.finished_at <= now() - (%s * interval '1 second')
+          and not exists (select 1 from public.telegram_imports newer
+              where newer.source_id=j.source_id
+                and (newer.created_at > j.created_at or newer.status in ('queued','running')))
+        on conflict (source_id) where status in ('queued','running') do nothing""", (interval,))
+
+
+MAX_RETRIES = 5
+
+
+def retry_delay(error, retry_count):
+    """Return a durable retry delay only for known temporary failures."""
+    from telethon import errors
+    if retry_count >= MAX_RETRIES:
+        return None
+    delay = min(60 * 2 ** retry_count, 3600)
+    if isinstance(error, errors.FloodWaitError):
+        return max(delay, error.seconds)
+    if isinstance(error, (OSError, asyncio.TimeoutError, errors.ServerError)):
+        return delay
+    return None
+
+
 async def run(args):
     import psycopg
     from psycopg.rows import dict_row
@@ -54,11 +87,16 @@ async def run(args):
         if not db.execute('select pg_try_advisory_lock(784192036)').fetchone()['pg_try_advisory_lock']:
             raise RuntimeError('A Telegram worker is already running.')
         db.execute("update public.telegram_imports set status='queued' where status='running'")
+        interval = getattr(args, "refresh_interval", 300)
+        if interval < 60:
+            raise ValueError("Refresh interval must be at least 60 seconds.")
         while True:
+            schedule_refreshes(db, interval)
             db.execute("update private.telegram_logins set challenge_ciphertext=null where expires_at < now() and challenge_ciphertext is not null")
             job = db.execute('''select j.*, s.url, m.owner_id from public.telegram_imports j
                 join public.sources s on s.id=j.source_id join public.maps m on m.id=s.map_id
-                where j.status='queued' order by j.created_at limit 1''').fetchone()
+                where j.status='queued' and j.next_attempt_at <= now()
+                order by j.next_attempt_at, j.created_at limit 1''').fetchone()
             if not job:
                 if args.once:
                     break
@@ -80,13 +118,15 @@ async def run(args):
                     exists = db.execute('select id from public.sources where id=%s for update', (job['source_id'],)).fetchone()
                     current = db.execute('select id from private.telegram_connections where owner_id=%s and id=%s for share',
                                          (job['owner_id'], job['connection_id'])).fetchone()
-                    if exists and current:
+                    active = db.execute("select id from public.telegram_imports where id=%s and status='running' for update", (job['id'],)).fetchone()
+                    if exists and current and active:
                         with db.cursor() as cursor:
                             cursor.executemany('''insert into public.messages
                                 (source_id,channel_id,message_id,published_at,text,edited_at,url,media_type,raw_json)
                                 values (%s,%s,%s,%s,%s,%s,%s,%s,%s)
                                 on conflict(source_id,channel_id,message_id) do update set
-                                text=excluded.text, edited_at=excluded.edited_at, raw_json=excluded.raw_json''', messages)
+                                text=excluded.text, edited_at=excluded.edited_at, raw_json=excluded.raw_json,
+                                url=excluded.url, media_type=excluded.media_type''', messages)
                         db.execute("update public.sources set status='imported',last_imported_at=now() where id=%s", (job['source_id'],))
                         db.execute("update public.telegram_imports set status='completed', message_count=%s, finished_at=now() where id=%s", (len(messages), job['id']))
             except Exception as error:
@@ -98,13 +138,29 @@ async def run(args):
                     reason = 'Import timed out. Try a smaller number of days.'
                 else:
                     reason = 'Import failed. Check channel access and worker configuration.'
+                delay = retry_delay(error, job['retry_count'])
                 with db.transaction():
-                    db.execute("update public.telegram_imports set status='failed',error=%s,finished_at=now() where id=%s", (reason, job['id']))
-                    db.execute("update public.sources set status='failed' where id=%s", (job['source_id'],))
-                print(f"Import {job['id']}: {reason}", flush=True)
+                    # Preserve a concurrent disconnect/cancellation. A delayed
+                    # retry keeps the same job and original history window.
+                    if delay is not None:
+                        db.execute("""update public.telegram_imports set status='queued',
+                            error=%s, retry_count=retry_count+1,
+                            next_attempt_at=now() + (%s * interval '1 second'), finished_at=null
+                            where id=%s and status='running'""", (reason, delay, job['id']))
+                    else:
+                        failed = db.execute("""update public.telegram_imports set status='failed',
+                            error=%s,finished_at=now() where id=%s and status='running'
+                            returning source_id""", (reason, job['id'])).fetchone()
+                        if failed:
+                            db.execute("update public.sources set status='failed' where id=%s", (job['source_id'],))
+                suffix = f" Retrying in {delay}s." if delay is not None else " No automatic retries remaining or error requires attention."
+                print(f"Import {job['id']}: {reason}{suffix}", flush=True)
             finally:
                 if client:
-                    await client.disconnect()
+                    try:
+                        await asyncio.wait_for(client.disconnect(), timeout=30)
+                    except Exception:
+                        print("Telegram disconnect failed; continuing worker.", flush=True)
             if args.once:
                 break
 
@@ -112,5 +168,6 @@ async def run(args):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--once', action='store_true', help='Process at most one request')
+    parser.add_argument('--refresh-interval', type=int, default=300, help='Seconds between completed imports and refresh (minimum 60)')
     os.umask(0o077)
     asyncio.run(run(parser.parse_args()))

@@ -20,7 +20,7 @@ from telethon.tl.types import Channel, ChatInviteAlready
 
 from backend import telegram_api as api
 from backend.telegram_sessions import encrypt, decrypt
-from scripts.telegram_worker import collect, run
+from scripts.telegram_worker import collect, run, schedule_refreshes, retry_delay
 
 OWNER = UUID('88888888-8888-4888-8888-888888888888')
 OTHER = UUID('99999999-9999-4999-8999-999999999999')
@@ -36,6 +36,17 @@ class EncryptionTests(unittest.TestCase):
                 decrypt(OTHER, ciphertext)
             with self.assertRaises(InvalidToken):
                 decrypt(OWNER, ciphertext[:-4] + 'xxxx')
+
+
+class RetryTests(unittest.TestCase):
+    def test_backoff_limits_and_permanent_errors(self):
+        self.assertEqual([retry_delay(OSError('offline'), n) for n in range(6)],
+                         [60, 120, 240, 480, 960, None])
+        self.assertEqual(retry_delay(asyncio.TimeoutError(), 0), 60)
+        self.assertEqual(retry_delay(errors.ServerError(None, 'temporary'), 0), 60)
+        self.assertEqual(retry_delay(errors.FloodWaitError(None, capture=7200), 0), 7200)
+        self.assertIsNone(retry_delay(ValueError('Reconnect'), 0))
+        self.assertIsNone(retry_delay(RuntimeError('configuration'), 0))
 
 
 class AuthenticationTests(unittest.IsolatedAsyncioTestCase):
@@ -200,6 +211,38 @@ class AccountIntegrationTests(unittest.TestCase):
         clients.assert_called_once_with('new-session')
         self.assertEqual(self.db.execute('select status,message_count from public.telegram_imports where id=%s', (job_id,)).fetchone(), ('completed',1))
         self.assertEqual(self.db.execute('select text from public.messages where source_id=(select source_id from public.telegram_imports where id=%s)', (job_id,)).fetchone()[0], 'report')
+
+    def test_interrupted_job_recovers_and_refresh_is_deduplicated(self):
+        self.connect()
+        job_id = self.queue()
+        self.db.execute("update public.telegram_imports set status='running' where id=%s", (job_id,))
+        async def collected(client, item):
+            return [(item['source_id'],1234,1,item['created_at'],'updated report',None,'https://t.me/test_channel/1',None,'{}')]
+        with patch('scripts.telegram_worker.telegram_client', side_effect=lambda session: FakeTelegram(session)), patch('scripts.telegram_worker.collect', side_effect=collected):
+            asyncio.run(run(SimpleNamespace(once=True)))
+            self.assertEqual(self.db.execute('select status from public.telegram_imports where id=%s', (job_id,)).fetchone()[0], 'completed')
+            self.db.execute("update public.telegram_imports set finished_at=now()-interval '10 minutes' where id=%s", (job_id,))
+            schedule_refreshes(self.db, 300)
+            schedule_refreshes(self.db, 300)
+            self.assertEqual(self.db.execute("select count(*) from public.telegram_imports where status='queued' and source_id=(select source_id from public.telegram_imports where id=%s)", (job_id,)).fetchone()[0], 1)
+            asyncio.run(run(SimpleNamespace(once=True)))
+        self.assertEqual(self.db.execute('select count(*) from public.messages where source_id=(select source_id from public.telegram_imports where id=%s)', (job_id,)).fetchone()[0], 1)
+        schedule_refreshes(self.db, 300)
+        self.assertEqual(self.db.execute('select count(*) from public.telegram_imports where source_id=(select source_id from public.telegram_imports where id=%s)', (job_id,)).fetchone()[0], 2)
+
+    def test_temporary_failure_waits_then_recovers_on_restart(self):
+        self.connect()
+        job_id = self.queue()
+        with patch('scripts.telegram_worker.telegram_client', side_effect=lambda session: FakeTelegram(session)), patch('scripts.telegram_worker.collect', side_effect=OSError('offline')) as collector:
+            asyncio.run(run(SimpleNamespace(once=True)))
+            row = self.db.execute('select status,retry_count,next_attempt_at > now(),finished_at from public.telegram_imports where id=%s', (job_id,)).fetchone()
+            self.assertEqual(row, ('queued', 1, True, None))
+            asyncio.run(run(SimpleNamespace(once=True)))
+            self.assertEqual(collector.call_count, 1)
+        self.db.execute("update public.telegram_imports set next_attempt_at=now()-interval '1 second' where id=%s", (job_id,))
+        with patch('scripts.telegram_worker.telegram_client', side_effect=lambda session: FakeTelegram(session)), patch('scripts.telegram_worker.collect', return_value=[]):
+            asyncio.run(run(SimpleNamespace(once=True)))
+        self.assertEqual(self.db.execute('select status,retry_count from public.telegram_imports where id=%s', (job_id,)).fetchone(), ('completed', 1))
 
     def test_disconnect_deletes_session_even_when_telegram_unreachable(self):
         self.connect()

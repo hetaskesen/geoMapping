@@ -187,3 +187,10 @@ time windows, disconnect while importing, and deletion when revocation fails.
 A live smoke test still requires deploying the API/worker and connecting an
 actual Telegram account. See Telethon's [session documentation](https://docs.telethon.dev/en/stable/concepts/sessions.html)
 and [client reference](https://docs.telethon.dev/en/stable/modules/client.html).
+
+Telegram worker automatic retries require migration
+`20261030000000_telegram_retries.sql`. Temporary failures retry five times with
+exponential backoff; rate limits respect Telegram's longer wait. Delayed jobs
+remain queued and survive restarts. Permanent errors and exhausted retries stay
+failed. Run the worker under a process supervisor for recovery after process or
+database connection failures.

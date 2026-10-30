@@ -3,12 +3,28 @@ import argparse
 import asyncio
 from datetime import datetime, timedelta, timezone
 import getpass
+import fcntl
+from contextlib import contextmanager
 import os
 from pathlib import Path
 import sqlite3
 
 DATA = Path(__file__).resolve().parents[1] / '.telegram-data'
 SOURCE = 'KurdishFrontNews'
+
+
+@contextmanager
+def exclusive_run(path):
+    # Keep this file: unlinking a lock file permits two different lock inodes.
+    with open(path, 'a') as handle:
+        try:
+            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise RuntimeError('A Telegram pilot is already running.') from None
+        try:
+            yield
+        finally:
+            fcntl.flock(handle, fcntl.LOCK_UN)
 
 
 def open_store(path):
@@ -95,7 +111,10 @@ def main():
     if args.interval < 60:
         parser.error('--interval must be at least 60 seconds')
     try:
-        asyncio.run(run(args))
+        os.umask(0o077)
+        DATA.mkdir(mode=0o700, exist_ok=True)
+        with exclusive_run(DATA / 'reader.lock'):
+            asyncio.run(run(args))
     except KeyboardInterrupt:
         print('Stopped. Saved messages will be reused on the next run.')
     except ImportError:
