@@ -65,6 +65,24 @@ def schedule_refreshes(db, interval):
 MAX_RETRIES = 5
 
 
+async def acquire_worker_lock(db, once=False):
+    """Keep a replacement worker alive while the previous instance shuts down."""
+    waiting = False
+    while True:
+        if db.execute('select pg_try_advisory_lock(784192036)').fetchone()['pg_try_advisory_lock']:
+            print('Telegram worker lock acquired; processing imports.', flush=True)
+            return True
+        if once:
+            print('Another Telegram worker holds the lock; skipping this run.', flush=True)
+            return False
+        if not waiting:
+            print('Another Telegram worker holds the lock; waiting and retrying every 5 seconds. '
+                  'If this persists, check for another worker and use a direct or session-pooler DATABASE_URL.',
+                  flush=True)
+            waiting = True
+        await asyncio.sleep(5)
+
+
 def retry_delay(error, retry_count):
     """Return a durable retry delay only for known temporary failures."""
     from telethon import errors
@@ -82,14 +100,14 @@ async def run(args):
     import psycopg
     from psycopg.rows import dict_row
     from telethon import errors
+    interval = getattr(args, "refresh_interval", 300)
+    if interval < 60:
+        raise ValueError("Refresh interval must be at least 60 seconds.")
     with psycopg.connect(os.environ['DATABASE_URL'], autocommit=True, row_factory=dict_row) as db:
         # One worker per database/session. Lock releases automatically on a crash.
-        if not db.execute('select pg_try_advisory_lock(784192036)').fetchone()['pg_try_advisory_lock']:
-            raise RuntimeError('A Telegram worker is already running.')
+        if not await acquire_worker_lock(db, once=args.once):
+            return
         db.execute("update public.telegram_imports set status='queued' where status='running'")
-        interval = getattr(args, "refresh_interval", 300)
-        if interval < 60:
-            raise ValueError("Refresh interval must be at least 60 seconds.")
         while True:
             schedule_refreshes(db, interval)
             db.execute("update private.telegram_logins set challenge_ciphertext=null where expires_at < now() and challenge_ciphertext is not null")

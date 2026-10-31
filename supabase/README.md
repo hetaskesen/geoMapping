@@ -147,6 +147,14 @@ route `/api/telegram/*` to the API behind HTTPS, or set the public browser varia
 `GEOMAPPER_ORIGINS` to the exact allowed website origins, separated by commas.
 Run both processes as supervised services. The worker supports `--once` for one
 queued import and allows one worker per database. Without it, imports stay queued.
+During a deployment overlap, a replacement worker waits for the database lock
+and retries every five seconds instead of crashing. `--once` exits successfully
+without processing if another worker holds the lock. A persistent wait means
+another session still owns the lock: check for a local worker, duplicate Render
+service, or extra instance. Use a direct connection or the Supabase **session**
+pooler (shared pooler port 5432), not the transaction pooler (port 6543).
+Waiting workers do not reset running imports or process jobs until they acquire
+the lock. Stop an unwanted worker normally; do not clear the lock while it is active.
 The services do not automatically load `.env.local` or `.telegram.env.local`.
 
 ### Session storage and disconnect

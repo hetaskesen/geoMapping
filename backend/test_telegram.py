@@ -49,6 +49,51 @@ class RetryTests(unittest.TestCase):
         self.assertIsNone(retry_delay(RuntimeError('configuration'), 0))
 
 
+class WorkerLockTests(unittest.IsolatedAsyncioTestCase):
+    async def test_replacement_does_not_touch_jobs_until_lock_is_acquired(self):
+        db = Mock()
+        db.execute.return_value.fetchone.side_effect = [
+            {'pg_try_advisory_lock': False},
+            {'pg_try_advisory_lock': False},
+            {'pg_try_advisory_lock': True},
+            None,  # No queued job after acquiring the lock.
+        ]
+        async def waiting(seconds):
+            self.assertEqual(seconds, 5)
+            self.assertTrue(all('pg_try_advisory_lock' in call.args[0]
+                                for call in db.execute.call_args_list))
+        with patch.dict(os.environ, {'DATABASE_URL': 'postgresql://test'}), \
+                patch('psycopg.connect') as connect, \
+                patch('scripts.telegram_worker.asyncio.sleep', side_effect=waiting) as sleep, \
+                patch('builtins.print'):
+            connect.return_value.__enter__.return_value = db
+            # Exit after takeover, scheduling, and the first empty queue poll.
+            async def stop_after_poll(seconds):
+                if sleep.await_count <= 2:
+                    await waiting(seconds)
+                else:
+                    raise asyncio.CancelledError
+            sleep.side_effect = stop_after_poll
+            with self.assertRaises(asyncio.CancelledError):
+                await run(SimpleNamespace(once=False, refresh_interval=300))
+        statements = [call.args[0] for call in db.execute.call_args_list]
+        self.assertTrue(all('pg_try_advisory_lock' in sql for sql in statements[:3]))
+        self.assertIn("status='queued' where status='running'", statements[3])
+
+    async def test_once_skips_all_job_mutations_when_lock_is_busy(self):
+        db = Mock()
+        db.execute.return_value.fetchone.return_value = {'pg_try_advisory_lock': False}
+        with patch.dict(os.environ, {'DATABASE_URL': 'postgresql://test'}), \
+                patch('psycopg.connect') as connect, \
+                patch('scripts.telegram_worker.asyncio.sleep', new_callable=AsyncMock) as sleep, \
+                patch('builtins.print'):
+            connect.return_value.__enter__.return_value = db
+            await run(SimpleNamespace(once=True, refresh_interval=300))
+        db.execute.assert_called_once()
+        self.assertIn('pg_try_advisory_lock', db.execute.call_args.args[0])
+        sleep.assert_not_awaited()
+
+
 class AuthenticationTests(unittest.IsolatedAsyncioTestCase):
     async def test_identity_comes_from_supabase_and_invalid_tokens_are_rejected(self):
         headers = api.HTTPAuthorizationCredentials(scheme='Bearer', credentials='test-token')
