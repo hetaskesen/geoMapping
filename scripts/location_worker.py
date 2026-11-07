@@ -2,6 +2,7 @@
 import argparse
 from contextlib import closing
 import os
+import signal
 from pathlib import Path
 import sqlite3
 import sys
@@ -10,7 +11,7 @@ from urllib.parse import urlparse
 from urllib.error import URLError
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from location_poc.gazetteer import GeoNamesGeocoder
+from location_poc.gazetteer import GeoNamesGeocoder, build_database
 from location_poc.llm import ExtractionAPIError, OpenAIExtractor, validate_extraction
 from location_poc.production import prepare_events
 
@@ -86,6 +87,9 @@ def run(args):
     if urlparse(database).port == 6543:
         raise ValueError('Use a direct PostgreSQL or session-pooler connection, not transaction pooling.')
     model = OpenAIExtractor(os.environ['OPENAI_MODEL'])
+    if getattr(args, 'bootstrap_gazetteer', False) and not Path(args.gazetteer).is_file():
+        print('Preparing worldwide geographic database; Telegram imports can continue during setup.', flush=True)
+        build_database(args.gazetteer)
     with closing(GeoNamesGeocoder(args.gazetteer)) as geocode:
         if not args.allow_test_gazetteer:
             try:
@@ -129,9 +133,15 @@ def run(args):
 
 
 if __name__ == '__main__':
+    # The combined supervisor uses SIGTERM. Unwind database/import contexts so
+    # interrupted first-time downloads don't leave large staged files on disk.
+    def shutdown(signum, frame):
+        raise KeyboardInterrupt
+    signal.signal(signal.SIGTERM, shutdown)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--gazetteer', default=os.environ.get('GEONAMES_DATABASE', '.telegram-data/geonames-worldwide.sqlite3'))
     parser.add_argument('--allow-test-gazetteer', action='store_true')
+    parser.add_argument('--bootstrap-gazetteer', action='store_true', help='Download worldwide data if the database is missing')
     parser.add_argument('--once', action='store_true', help='Process at most one due message')
     parser.add_argument('--limit', type=int, help='Process at most this many due messages and exit')
     args = parser.parse_args()

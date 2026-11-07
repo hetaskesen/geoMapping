@@ -1,0 +1,27 @@
+# Optional combined-worker example. Update your EXISTING Telegram worker instead
+# of applying this as a second service. Match its name before Blueprint adoption.
+services:
+  - type: worker
+    name: geoMapper_Worker
+    runtime: python
+    buildCommand: pip install -r scripts/telegram-worker-requirements.txt
+    startCommand: python scripts/telegram_worker.py
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: OPENAI_MODEL
+        sync: false
+      - key: TELEGRAM_API_ID
+        sync: false
+      - key: TELEGRAM_API_HASH
+        sync: false
+      - key: TELEGRAM_SESSION_KEY
+        sync: false
+      - key: GEONAMES_DATABASE
+        value: /var/data/geonames/geonames.sqlite3
+    disk:
+      name: geonames
+      mountPath: /var/data
+      sizeGB: 10

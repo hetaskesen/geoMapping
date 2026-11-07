@@ -195,8 +195,8 @@ Validate boundaries in the producer; browser checks cover basic coordinates and
 closed rings, not topology or geographic correctness. Assessment notes and boundary
 sources are visible to shared-map viewers; include only intended public text.
 
-The local POC still writes JSONL only. A separate production location worker now
-writes Supabase events from imported messages. Apply `20261106000000_location_jobs.sql`
+The local POC still writes JSONL only. The existing Telegram worker can also run location extraction in the same
+service when OpenAI and GeoNames settings are present, writing Supabase events. Apply `20261106000000_location_jobs.sql`
 and follow [production location setup](../location_poc/PRODUCTION.md) to run it.
 Message edits invalidate old events and queue a new extraction revision. The
 Telegram importer continues to save messages only. Reviewed geographic boundaries

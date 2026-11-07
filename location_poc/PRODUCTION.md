@@ -1,9 +1,10 @@
 # Production: Telegram reports to map locations
 
-This worker is separate from Telegram retrieval. It reads Supabase messages,
-extracts evidence-linked events, resolves only supplied GeoNames candidates, and
-writes events consumed by the existing workspace map. It requires no spaCy,
-libpostal, Telegram session, or Telegram API credentials.
+One Render worker service runs both Telegram retrieval and location extraction.
+The existing `python scripts/telegram_worker.py` command automatically enables
+both when `OPENAI_API_KEY`, `OPENAI_MODEL`, and `GEONAMES_DATABASE` are set.
+Independent child processes preserve separate queues, database locks, and retry
+behavior. Extraction needs no spaCy or libpostal.
 
 ## Deploy in this order
 
@@ -15,12 +16,14 @@ libpostal, Telegram session, or Telegram API credentials.
 2. Deploy the frontend from this commit with the existing public Supabase and
    Mapbox settings. The frontend still reads older events if migrations have not
    been applied; progress reporting becomes available after the jobs migration.
-3. Create a **separate Render Background Worker**, repository root directory,
-   build command `pip install -r scripts/location-worker-requirements.txt`, and
-   start command `bash scripts/start_location_worker.sh`. Keep the existing
-   Telegram importer running as its own service. The optional
-   [`render.location-worker.yaml`](../render.location-worker.yaml) declares only
-   this new worker; choose that Blueprint path explicitly if using Blueprints.
+3. Update the **existing Telegram Background Worker** (`geoMapper_Worker`), with
+   repository root directory, build command
+   `pip install -r scripts/telegram-worker-requirements.txt`, and start command
+   `python scripts/telegram_worker.py`. No fourth service is required. Keep its
+   existing Telegram API credentials and session encryption key. The optional
+   [`render.worker.yaml`](../render.worker.yaml) shows the combined service;
+   match the existing service name before adopting it as a Blueprint. Do not
+   create an additional worker from the example.
 4. Attach a persistent disk mounted at `/var/data` (the example allocates 10 GB).
    Configure these server-only variables:
 
@@ -31,7 +34,7 @@ libpostal, Telegram session, or Telegram API credentials.
    | `OPENAI_MODEL` | An account-accessible model supporting strict structured outputs |
    | `GEONAMES_DATABASE` | `/var/data/geonames/geonames.sqlite3` |
 
-   The startup script downloads/imports worldwide GeoNames data **only if the
+   The location child downloads/imports worldwide GeoNames data **only if the
    database file is missing**. Initial provisioning takes several minutes; logs
    show import progress every 250,000 places. Subsequent starts reuse the file.
    The worker refuses a country-subset dataset in production. The existing local
@@ -42,9 +45,13 @@ libpostal, Telegram session, or Telegram API credentials.
    unresolved matches, and **Show location** controls. Map bounds fit geographic
    data instead of remaining fixed on the initial region.
 
-For a limited first run, use `bash scripts/start_location_worker.sh --limit 20`
-in a one-off shell/job, not as a repeatedly restarted service. Once checked, use
-the persistent start command above. Each nonempty message uses one extraction
+For a one-shot combined smoke test, use `python scripts/telegram_worker.py --once`
+in the existing service shell. It processes at most one import, then one location
+job. For an extraction-only check, use
+`python scripts/location_worker.py --bootstrap-gazetteer --limit 20` in that shell.
+Do not run finite commands as repeatedly restarted services. For local import-only
+tests, use `python scripts/telegram_worker.py --imports-only`.
+Each nonempty message uses one extraction
 request and, when geographic candidates exist, a second resolution request. All
 pending historical imports are eligible, not just newly imported posts. API usage
 is billed by your provider. Set a provider-side project budget appropriate for
@@ -77,8 +84,10 @@ the [official structured-output documentation](https://developers.openai.com/api
 
 ## Recovery and updates
 
-One advisory lock serializes the location worker separately from the Telegram
-worker. Replacement processes wait. Startup requeues interrupted jobs. A message
+The shared service supervises two child processes. If one exits, only that child
+restarts with bounded backoff; the other continues. On service shutdown, both
+children are stopped and their database sessions close. One advisory lock
+serializes each queue independently. Replacement processes wait. Startup requeues interrupted jobs. A message
 edit immediately invalidates its old events and increments the job revision;
 results from an older revision cannot commit. Deleting a source cascades through
 jobs/events and cannot be undone by an in-flight extraction.
@@ -87,7 +96,8 @@ Network failures, rate limits, and API 5xx errors retry with durable delays of
 60, 120, 240, and 480 seconds (or longer `Retry-After`); five attempts total.
 Invalid evidence/schema and permanent API errors fail the job. API configuration
 rejections pause the persistent worker without draining the backlog; correct the
-key/model and restart it. One-off runs exit with an error instead. Logs
+key/model and redeploy/restart the existing combined service. Telegram imports
+continue while location processing is paused. One-off runs exit with an error instead. Logs
 contain message IDs and sanitized error types, not credentials or message text.
 
 After correcting a failure, a trusted operator can requeue only failed jobs:
@@ -98,9 +108,9 @@ set status='queued', attempts=0, error=null, next_attempt_at=now(), updated_at=n
 where status='failed';
 ```
 
-To refresh geography, stop the extraction worker, run
+To refresh geography, stop the combined service (or use imports-only mode), run
 `python -m location_poc.gazetteer --global --database "$GEONAMES_DATABASE"`, then
-restart it. Rebuilds replace the database atomically. If you need to reprocess
+restart the combined service. Rebuilds replace the database atomically. If you need to reprocess
 existing completed messages with a new model/dataset, explicitly requeue them;
 do not silently republish old outputs with new provenance. Old anonymous shared
 snapshots are frozen by design; newly shared snapshots and signed-in current
@@ -112,6 +122,7 @@ views include uncertainty metadata.
 npm test
 npm run build
 python -m unittest discover -s location_poc -p 'test_*.py'
+python -m unittest scripts.test_combined_worker backend.test_telegram
 ```
 
 With a migrated **disposable** PostgreSQL `DATABASE_URL`, the last command also

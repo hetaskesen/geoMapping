@@ -100,7 +100,7 @@ server storage, use `--global --database /YOUR/PERSISTENT/DIRECTORY/geonames.sql
 Stop/restart extraction readers after an atomic dataset replacement so they open
 the new snapshot. Do not rebuild the global dataset on each worker start. The
 Telegram message-import worker does not yet use the gazetteer; this setting is
-for the extraction CLIs and their future production worker integration.
+for the extraction CLIs and production location child process.
 
 The worldwide import uses `allCountries.zip`, streams downloads to disk, and
 builds a replacement database before swapping it in; a failed global rebuild

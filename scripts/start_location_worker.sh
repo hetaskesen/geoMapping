@@ -6,7 +6,4 @@ set -euo pipefail
 : "${OPENAI_MODEL:?Set OPENAI_MODEL to an account-accessible structured-output model}"
 : "${GEONAMES_DATABASE:?Set GEONAMES_DATABASE to a persistent storage path}"
 
-if [[ ! -f "$GEONAMES_DATABASE" ]]; then
-  python -m location_poc.gazetteer --global --database "$GEONAMES_DATABASE"
-fi
-exec python scripts/location_worker.py "$@"
+exec python scripts/location_worker.py --bootstrap-gazetteer "$@"

@@ -80,7 +80,7 @@ and add Telegram sources. Refreshing the browser or signing in on another device
 loads the same account's data. Free quotas are enforced by database triggers.
 The workspace reads stored events in pages and displays longitude/latitude pins;
 its Refresh button reloads stored events. Telegram imports collect messages; the
-separate production location worker resolves event locations when configured.
+combined production worker resolves event locations when configured.
 Saving a source requires its import and extraction jobs to run before pins appear.
 
 Manual integration check: sign up, confirm email, log in, create/rename a map,
@@ -130,7 +130,8 @@ selected window, updates edits, and retains older rows; it does not detect delet
 
 ## Production event locations
 
-The separate location worker now connects imported Supabase messages to event
+The existing Telegram worker also runs location extraction when OpenAI and
+GeoNames settings are present. It connects imported Supabase messages to event
 storage and the map. See [production deployment](location_poc/PRODUCTION.md) for
 migrations, the Render worker/disk configuration, and server-only settings.
 Worldwide geographic coverage is required in production; local experiments can

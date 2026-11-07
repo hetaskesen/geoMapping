@@ -183,9 +183,25 @@ async def run(args):
                 break
 
 
+async def run_configured_worker(args):
+    location_settings = ('OPENAI_API_KEY', 'OPENAI_MODEL', 'GEONAMES_DATABASE')
+    if not args.imports_only and all(os.environ.get(key) for key in location_settings):
+        from scripts.combined_worker import run_combined
+        await run_combined(args)
+    else:
+        if not args.imports_only:
+            missing = ', '.join(key for key in location_settings if not os.environ.get(key))
+            print(f'Location extraction disabled; missing settings: {missing}. Telegram imports will continue.', flush=True)
+        await run(args)
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--once', action='store_true', help='Process at most one request')
     parser.add_argument('--refresh-interval', type=int, default=300, help='Seconds between completed imports and refresh (minimum 60)')
+    parser.add_argument('--imports-only', action='store_true', help='Run only Telegram retrieval, without location extraction')
+    args = parser.parse_args()
+    if args.refresh_interval < 60:
+        parser.error('Refresh interval must be at least 60 seconds.')
     os.umask(0o077)
-    asyncio.run(run(parser.parse_args()))
+    asyncio.run(run_configured_worker(args))
