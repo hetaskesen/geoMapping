@@ -9,16 +9,19 @@ Scores measure agreement with draft annotations, not real-world truth.
 """
 import argparse
 from collections import Counter
+import copy
 from datetime import datetime, timezone
 from functools import lru_cache
 import hashlib
 from html import escape
 import json
 from pathlib import Path
+import re
 import tempfile
 
 
 DEFAULT_LABELS = Path(__file__).with_name('evaluation') / 'kfn_expected.json'
+PROCESSING_VERSION = 'semantic-evaluation-v2'
 POST_KINDS = ('news', 'mixed', 'statement', 'analysis', 'channel', 'media')
 KINDS = ('incident', 'development', 'statement', 'analysis')
 TOPICS = ('security', 'politics', 'sports', 'economy', 'health', 'transport',
@@ -195,6 +198,128 @@ Give a lookup_name separately from the original mention. Preserve qualifiers suc
 as country and administrative context in interpreting the name. Never supply
 coordinates, infer unnamed facilities, or claim an exact site from a city name.
 Use other for event types not covered by the supplied taxonomy.'''
+SEMANTIC_INSTRUCTIONS += '''
+The current post is the extraction target. Context may clarify references but
+must not contribute additional standalone events or evidence absent from the
+current post. Never copy an incident from a replied-to message as a new event.
+Post kind news includes factual incident reports even when they are attributed
+to another news source. Statement means the primary content is a stance, opinion,
+appeal, prediction or rhetorical claim rather than a factual incident report.
+Group descriptions of the same action, its outcomes, and immediate consequences
+in one event. Do not split a completed action from a sentence explaining that it
+ends a deadlock. Do not emit an old use of a target as another current report.
+Separate already completed deployments from future reinforcements, without
+duplicating the same planned deployment across headline and detail paragraphs.
+Attack includes reported drone strikes, airstrikes and missile strikes.
+Air_activity means aircraft heard, seen or flying, without a reported attack.
+Natural_feature includes islands, rivers, lakes and mountains. Region is a broad
+geographic region; administrative_area is a province or administrative region.
+An approximate direction or outskirts description remains approximate even if
+the lookup name refers to a city. Never turn northeast of a city into that city's
+exact center. A generic meeting room or unnamed border is not a named place.
+An organization or coalition is an actor, not geography. Keep places empty when
+only an unidentified room or a political officeholder's title is provided.
+Copy evidence literally without adding surrounding quotation marks. Preserve
+Unicode whitespace from the source where possible.
+'''
+
+
+def align_source_quote(value, text):
+    """Recover only wrapping quotes/whitespace; never fuzzy-match words or facts."""
+    if not isinstance(value, str) or not value.strip():
+        return None
+    variants = [(value, [])]
+    stripped = value.strip()
+    if stripped != value:
+        variants.append((stripped, ['outer_whitespace']))
+    if len(stripped) >= 2 and (stripped[0], stripped[-1]) in (
+            ('"', '"'), ("'", "'"), ('“', '”'), ('‘', '’')):
+        variants.append((stripped[1:-1], ['quote_wrapper']))
+    for quote, repairs in variants:
+        if quote and quote in text:
+            start = text.index(quote)
+            return quote, [start, start + len(quote)], repairs
+        if not quote.strip():
+            continue
+        # Match the same non-whitespace characters in the same order. Returning
+        # the actual source slice preserves tabs, NBSPs and doubled spaces.
+        pattern = ''.join(r'\s+' if part.isspace() else re.escape(part)
+                          for part in re.split(r'(\s+)', quote) if part)
+        match = re.search(pattern, text)
+        if match:
+            return match.group(), [match.start(), match.end()], repairs + ['unicode_whitespace']
+    return None
+
+
+def validate_semantic_response(response, record, context):
+    """Keep valid events, quarantine invalid/context-only events, log every repair."""
+    require(isinstance(response, dict), 'Expected result object')
+    post_kind = response.get('post_kind')
+    events = response.get('events')
+    require(post_kind in POST_KINDS and isinstance(events, list), 'Invalid semantic result envelope')
+    require(len(events) <= 12, 'At most 12 primary developments per post')
+    accepted, issues, repairs = [], [], []
+    for index, raw in enumerate(events):
+        event = copy.deepcopy(raw)
+        try:
+            require(isinstance(event, dict), 'Expected event object')
+            aligned = align_source_quote(event.get('evidence'), record['text'])
+            if not aligned:
+                context_ids = [c['telegram_message_id'] for c in context
+                               if align_source_quote(event.get('evidence'), c['text'])]
+                issues.append({'event_index': index,
+                               'code': 'context_only_event' if context_ids else 'unsupported_evidence',
+                               'context_message_ids': context_ids})
+                continue
+            event['evidence'], event['evidence_span'], changes = aligned
+            if changes:
+                repairs.append({'event_index': index, 'field': 'evidence', 'changes': changes})
+            require(isinstance(event.get('places'), list), 'Expected places list')
+            for pi, place in enumerate(event['places']):
+                require(isinstance(place, dict), 'Expected place object')
+                mention = align_source_quote(place.get('mention'), record['text'])
+                require(mention is not None, 'Place mention must be an exact nonempty source quote')
+                place['mention'], place['span'], changes = mention
+                if changes:
+                    repairs.append({'event_index': index, 'place_index': pi,
+                                    'field': 'mention', 'changes': changes})
+            validate_result({'post_kind': post_kind, 'events': [event]}, record['text'])
+            accepted.append(event)
+        except ValueError as error:
+            issues.append({'event_index': index, 'code': 'invalid_event', 'error': str(error)})
+    return {'post_kind': post_kind, 'events': accepted}, issues, repairs
+
+
+def apply_semantic_validation(captured, record, records):
+    captured['prediction'], issues, repairs = validate_semantic_response(
+        captured['raw_extraction'], record, context_for(record, records))
+    captured['validation_issues'] = issues
+    captured['format_repairs'] = repairs
+    captured['status'] = 'partial' if issues else 'ok'
+    captured.pop('error', None)
+    captured['processing_version'] = PROCESSING_VERSION
+    return captured
+
+
+def revalidate_run(labels, run):
+    require(run.get('engine') == 'semantic', 'Offline revalidation supports semantic runs only')
+    records = {r['message_id']: r for r in labels['records']}
+    result = copy.deepcopy(run)
+    ids = [c['message_id'] for c in result['results']]
+    require(len(ids) == len(set(ids)), 'Duplicate prediction message ID')
+    for captured in result['results']:
+        require(captured['message_id'] in records, 'Unknown prediction message ID')
+        record = records[captured['message_id']]
+        require(captured['text_sha256'] == record['text_sha256'], 'Prediction refers to different source text')
+        if 'raw_extraction' in captured:
+            try:
+                apply_semantic_validation(captured, record, labels['records'])
+            except ValueError as error:
+                captured.pop('prediction', None)
+                captured.update(status='error', error=str(error))
+    result['revalidated_at'] = datetime.now(timezone.utc).isoformat()
+    result['processing_version'] = PROCESSING_VERSION
+    return result
 
 
 def semantic_schema():
@@ -249,8 +374,7 @@ def capture_one(record, records, engine, model, geocode=None):
             response = model.request(json.dumps(payload, ensure_ascii=False),
                                      semantic_schema(), SEMANTIC_INSTRUCTIONS)
             result['raw_extraction'] = response
-            validate_result(response, record['text'])
-            result['prediction'] = response
+            apply_semantic_validation(result, record, records)
         else:
             # Mirror the deployed worker's extraction and resolver, including
             # its current lack of reply/album context and event taxonomy.
@@ -330,6 +454,9 @@ def score(labels, run, allow_partial=False):
         totals['predicted_events'] += len(actual['events'])
         totals['matched_events'] += len(pairs)
         totals['stage_errors'] += captured.get('status') == 'error'
+        totals['partial_posts'] += captured.get('status') == 'partial'
+        totals['rejected_events'] += len(captured.get('validation_issues', []))
+        totals['format_repairs'] += len(captured.get('format_repairs', []))
         differences = []
         def compare(field, gold, prediction):
             if prediction is None:
@@ -356,6 +483,8 @@ def score(labels, run, allow_partial=False):
                                   'missed_places': [p for i, p in enumerate(gold['places']) if i not in {v[0] for v in place_pairs}],
                                   'extra_places': [p for i, p in enumerate(predicted['places']) if i not in {v[1] for v in place_pairs}]})
         details.append({'message_id': record['message_id'], 'review_required': expected['review_required'],
+                        'validation_issues': captured.get('validation_issues', []),
+                        'format_repairs': captured.get('format_repairs', []),
                         'error': captured.get('error'), 'differences': differences, 'matches': event_matches,
                         'missed_events': [e['key'] for i, e in enumerate(expected['events']) if i not in {p[0] for p in pairs}],
                         'extra_event_indices': [i for i in range(len(actual['events'])) if i not in {p[1] for p in pairs}],
@@ -384,6 +513,9 @@ def main():
     validate.add_argument('--source', type=Path, help='Also verify the original source export matches')
     review = commands.add_parser('review', help='Generate an offline HTML report for reviewing draft labels')
     review.add_argument('--output', type=Path, required=True)
+    revalidate = commands.add_parser('revalidate', help='Revalidate saved semantic responses offline; no new API requests')
+    revalidate.add_argument('--predictions', type=Path, required=True)
+    revalidate.add_argument('--output', type=Path, required=True)
     capture = commands.add_parser('capture', help='Explicitly make new API requests; no database writes')
     capture.add_argument('--engine', choices=('production', 'semantic'), required=True)
     capture.add_argument('--model', required=True)
@@ -404,6 +536,11 @@ def main():
             with args.output.open('x') as output:
                 output.write(render_review(labels))
             print(args.output)
+        elif args.command == 'revalidate':
+            run = revalidate_run(labels, read_json(args.predictions))
+            write_new(args.output, run)
+            for result in run['results']:
+                print(f"{result['message_id']}: {result['status']}")
         elif args.command == 'score':
             report = score(labels, read_json(args.predictions), args.allow_partial)
             write_new(args.output, report)

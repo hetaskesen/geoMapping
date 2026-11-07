@@ -5,8 +5,9 @@ import tempfile
 import unittest
 from unittest.mock import Mock
 
-from location_poc.evaluate import (capture_one, context_for, load_labels, match_items,
-                                   score, summary, validate_result, write_new)
+from location_poc.evaluate import (align_source_quote, capture_one, context_for, load_labels,
+                                   revalidate_run, score, summary, validate_result,
+                                   validate_semantic_response, write_new)
 
 
 class EvaluationTests(unittest.TestCase):
@@ -119,6 +120,65 @@ class EvaluationTests(unittest.TestCase):
     def test_context_does_not_borrow_unrelated_neighbor_posts(self):
         record = self.subset(224835)['records'][0]
         self.assertEqual(context_for(record, self.labels['records']), [])
+
+    def test_quote_alignment_preserves_actual_source_and_rejects_changed_words(self):
+        source = 'Thousands of Syrian\u00a0 troops are set to deploy.'
+        aligned = align_source_quote('"Thousands of Syrian troops are set to deploy."', source)
+        self.assertEqual(aligned[0], source)
+        self.assertEqual(aligned[1], [0, len(source)])
+        self.assertEqual(set(aligned[2]), {'quote_wrapper', 'unicode_whitespace'})
+        self.assertIsNone(align_source_quote('Thousands of Syrian troops have deployed.', source))
+
+    def test_context_event_is_quarantined_without_losing_current_post_events(self):
+        record = self.subset(224883)['records'][0]
+        response = copy.deepcopy(record['expected'])
+        for event in response['events']:
+            event['evidence'] = '"' + event['evidence'] + '"'
+        other = self.subset(224894)['records'][0]
+        response['events'].append(copy.deepcopy(other['expected']['events'][0]))
+        original = copy.deepcopy(response)
+        prediction, issues, repairs = validate_semantic_response(
+            response, record, context_for(record, self.labels['records']))
+        self.assertEqual(len(prediction['events']), 2)
+        self.assertEqual(issues[0]['code'], 'context_only_event')
+        self.assertEqual(issues[0]['context_message_ids'], [other['telegram_message_id']])
+        self.assertEqual(len(repairs), 2)
+        self.assertEqual(response, original)
+
+    def test_invalid_event_does_not_discard_valid_sibling_and_is_visible_in_score(self):
+        labels = self.subset(234876)
+        record = labels['records'][0]
+        response = copy.deepcopy(record['expected'])
+        response['events'][0]['evidence'] = 'A fabricated deployment quote'
+        captured = self.prediction(record)
+        captured.update(status='error', error='previous strict validation failed', raw_extraction=response)
+        run = {'engine': 'semantic', 'results': [captured]}
+        revised = revalidate_run(labels, run)
+        result = revised['results'][0]
+        self.assertEqual(result['status'], 'partial')
+        self.assertEqual(len(result['prediction']['events']), 1)
+        self.assertEqual(result['validation_issues'][0]['code'], 'unsupported_evidence')
+        self.assertEqual(run['results'][0]['status'], 'error')
+        report = score(labels, revised)
+        self.assertEqual(report['totals']['partial_posts'], 1)
+        self.assertEqual(report['totals']['rejected_events'], 1)
+        self.assertEqual(report['event_recall'], 0.5)
+
+    def test_observed_pilot_recovers_source_formatting_without_accepting_context_incident(self):
+        path = Path(__file__).with_name('evaluation') / 'kfn_pilot_observed.json'
+        observed = json.loads(path.read_text())
+        revised = revalidate_run(self.labels, observed)
+        report = score(self.labels, revised, allow_partial=True)
+        self.assertEqual(report['totals']['matched_events'], 7)
+        self.assertEqual(report['totals']['predicted_events'], 10)
+        self.assertEqual(report['totals']['format_repairs'], 3)
+        self.assertEqual(report['totals']['stage_errors'], 0)
+        attacks = next(r for r in revised['results'] if r['message_id'] == 224883)
+        self.assertEqual(attacks['validation_issues'][0]['code'], 'context_only_event')
+        self.assertEqual(len(attacks['prediction']['events']), 2)
+        # Validation repairs must never silently relabel semantic mistakes.
+        self.assertEqual(attacks['prediction']['events'][0]['event_type'], 'air_activity')
+        self.assertEqual(observed['results'][3]['status'], 'error')
 
     def test_invalid_evidence_and_overwriting_previous_runs_are_rejected(self):
         record = self.labels['records'][0]

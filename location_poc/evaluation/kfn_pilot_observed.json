@@ -1,0 +1,354 @@
+{
+  "engine": "semantic",
+  "benchmark_version": "kfn-evaluation-v1",
+  "results": [
+    {
+      "message_id": 224831,
+      "text_sha256": "cf1b906e2f32f07e7621a536f021f8b99c93f3ea8e019ff396bc22043ebe6187",
+      "status": "ok",
+      "raw_extraction": {
+        "post_kind": "statement",
+        "events": [
+          {
+            "evidence": "The missile strike on Iran's Qeshm Island hit an Iranian missile launcher",
+            "event_type": "attack",
+            "topic": "security",
+            "kind": "incident",
+            "time_status": "current",
+            "assertion": "reported",
+            "places": [
+              {
+                "mention": "Qeshm Island",
+                "lookup_name": "Qeshm Island, Iran",
+                "role": "event_site",
+                "precision": "region"
+              }
+            ]
+          },
+          {
+            "evidence": "had been used to attack commercial vessels",
+            "event_type": "attack",
+            "topic": "security",
+            "kind": "statement",
+            "time_status": "historical",
+            "assertion": "reported",
+            "places": [
+              {
+                "mention": "Iran",
+                "lookup_name": "Iran",
+                "role": "subject_area",
+                "precision": "country"
+              }
+            ]
+          }
+        ]
+      },
+      "prediction": {
+        "post_kind": "statement",
+        "events": [
+          {
+            "evidence": "The missile strike on Iran's Qeshm Island hit an Iranian missile launcher",
+            "event_type": "attack",
+            "topic": "security",
+            "kind": "incident",
+            "time_status": "current",
+            "assertion": "reported",
+            "places": [
+              {
+                "mention": "Qeshm Island",
+                "lookup_name": "Qeshm Island, Iran",
+                "role": "event_site",
+                "precision": "region"
+              }
+            ]
+          },
+          {
+            "evidence": "had been used to attack commercial vessels",
+            "event_type": "attack",
+            "topic": "security",
+            "kind": "statement",
+            "time_status": "historical",
+            "assertion": "reported",
+            "places": [
+              {
+                "mention": "Iran",
+                "lookup_name": "Iran",
+                "role": "subject_area",
+                "precision": "country"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "message_id": 224858,
+      "text_sha256": "f012444fe6ce445fe9d577ebe8b8d76e1f8955e10de4a5fae46db47f0833a84d",
+      "status": "ok",
+      "raw_extraction": {
+        "post_kind": "news",
+        "events": [
+          {
+            "evidence": "After leaving the meeting room, Bafil Talabani, leader of the PUK, assaulted and injured one of the bodyguards of the PUK-affiliated President of Iraq, Nizar Amedi.",
+            "event_type": "assault",
+            "topic": "security",
+            "kind": "incident",
+            "time_status": "current",
+            "assertion": "reported",
+            "places": [
+              {
+                "mention": "meeting room",
+                "lookup_name": "meeting room",
+                "role": "event_site",
+                "precision": "unknown"
+              }
+            ]
+          }
+        ]
+      },
+      "prediction": {
+        "post_kind": "news",
+        "events": [
+          {
+            "evidence": "After leaving the meeting room, Bafil Talabani, leader of the PUK, assaulted and injured one of the bodyguards of the PUK-affiliated President of Iraq, Nizar Amedi.",
+            "event_type": "assault",
+            "topic": "security",
+            "kind": "incident",
+            "time_status": "current",
+            "assertion": "reported",
+            "places": [
+              {
+                "mention": "meeting room",
+                "lookup_name": "meeting room",
+                "role": "event_site",
+                "precision": "unknown"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "message_id": 224875,
+      "text_sha256": "5931ec5c38bbc37c412a47d86ef63db040ed2e5ab4ae69ffc935c6fc83cec631",
+      "status": "ok",
+      "raw_extraction": {
+        "post_kind": "news",
+        "events": [
+          {
+            "evidence": "The Kurdistan Region's parliament elected its presidency with 52 lawmakers present.",
+            "event_type": "institutional_election",
+            "topic": "politics",
+            "kind": "development",
+            "time_status": "current",
+            "assertion": "reported",
+            "places": [
+              {
+                "mention": "Kurdistan Region",
+                "lookup_name": "Kurdistan Region",
+                "role": "subject_area",
+                "precision": "region"
+              }
+            ]
+          },
+          {
+            "evidence": "This ends more than two years of deadlock",
+            "event_type": "other",
+            "topic": "politics",
+            "kind": "development",
+            "time_status": "current",
+            "assertion": "reported",
+            "places": [
+              {
+                "mention": "Kurdistan Region",
+                "lookup_name": "Kurdistan Region",
+                "role": "subject_area",
+                "precision": "region"
+              }
+            ]
+          }
+        ]
+      },
+      "prediction": {
+        "post_kind": "news",
+        "events": [
+          {
+            "evidence": "The Kurdistan Region's parliament elected its presidency with 52 lawmakers present.",
+            "event_type": "institutional_election",
+            "topic": "politics",
+            "kind": "development",
+            "time_status": "current",
+            "assertion": "reported",
+            "places": [
+              {
+                "mention": "Kurdistan Region",
+                "lookup_name": "Kurdistan Region",
+                "role": "subject_area",
+                "precision": "region"
+              }
+            ]
+          },
+          {
+            "evidence": "This ends more than two years of deadlock",
+            "event_type": "other",
+            "topic": "politics",
+            "kind": "development",
+            "time_status": "current",
+            "assertion": "reported",
+            "places": [
+              {
+                "mention": "Kurdistan Region",
+                "lookup_name": "Kurdistan Region",
+                "role": "subject_area",
+                "precision": "region"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "message_id": 224883,
+      "text_sha256": "e1b385f8b60eb6329fbe8cd29adb8f95435d9057cf44846163f2cd7eb7987a67",
+      "status": "error",
+      "raw_extraction": {
+        "post_kind": "news",
+        "events": [
+          {
+            "evidence": "\"Iran launched fresh attacks on the Kurdistan Region early Wednesday, targeting a Komala headquarters in northeast Erbil with two explosive drones\"",
+            "event_type": "air_activity",
+            "topic": "security",
+            "kind": "incident",
+            "time_status": "current",
+            "assertion": "reported",
+            "places": [
+              {
+                "mention": "Kurdistan Region",
+                "lookup_name": "Kurdistan Region, Iraq",
+                "role": "affected_area",
+                "precision": "region"
+              },
+              {
+                "mention": "northeast Erbil",
+                "lookup_name": "Erbil, Erbil Governorate, Iraq",
+                "role": "event_site",
+                "precision": "city"
+              }
+            ]
+          },
+          {
+            "evidence": "\"striking a house in Halabja province, causing property damage but no casualties\"",
+            "event_type": "air_activity",
+            "topic": "security",
+            "kind": "incident",
+            "time_status": "current",
+            "assertion": "reported",
+            "places": [
+              {
+                "mention": "Halabja province",
+                "lookup_name": "Halabja Governorate, Iraq",
+                "role": "event_site",
+                "precision": "administrative_area"
+              }
+            ]
+          },
+          {
+            "evidence": "\"An airstrike targeted a house in the town of Tallu, in the province of Halabja, at 2:00 AM on Wednesday\"",
+            "event_type": "air_activity",
+            "topic": "security",
+            "kind": "incident",
+            "time_status": "current",
+            "assertion": "reported",
+            "places": [
+              {
+                "mention": "Tallu",
+                "lookup_name": "Tallu, Halabja Governorate, Iraq",
+                "role": "event_site",
+                "precision": "city"
+              },
+              {
+                "mention": "the province of Halabja",
+                "lookup_name": "Halabja Governorate, Iraq",
+                "role": "parent_context",
+                "precision": "administrative_area"
+              }
+            ]
+          }
+        ]
+      },
+      "error": "ValueError: Event evidence must be an exact nonempty source quote"
+    },
+    {
+      "message_id": 234876,
+      "text_sha256": "402a9632829c1cf198213cf1ccd5603f21fce7f0d97f9ae8740c7bf2f5785afa",
+      "status": "error",
+      "raw_extraction": {
+        "post_kind": "news",
+        "events": [
+          {
+            "evidence": "Thousands of Syrian troops are set to deploy to Saudi Arabia and Yemen, with some already on the ground",
+            "event_type": "troop_deployment",
+            "topic": "security",
+            "kind": "development",
+            "time_status": "planned",
+            "assertion": "reported",
+            "places": [
+              {
+                "mention": "Saudi Arabia",
+                "lookup_name": "Saudi Arabia",
+                "role": "destination",
+                "precision": "country"
+              },
+              {
+                "mention": "Yemen",
+                "lookup_name": "Yemen",
+                "role": "destination",
+                "precision": "country"
+              }
+            ]
+          },
+          {
+            "evidence": "Hundreds have already been deployed to both sides of the border",
+            "event_type": "troop_deployment",
+            "topic": "security",
+            "kind": "development",
+            "time_status": "current",
+            "assertion": "reported",
+            "places": [
+              {
+                "mention": "the border",
+                "lookup_name": "Saudi Arabia–Yemen border",
+                "role": "event_site",
+                "precision": "route"
+              }
+            ]
+          },
+          {
+            "evidence": "Syria will send around 3,000 troops to join the Saudi-led coalition's fight",
+            "event_type": "troop_deployment",
+            "topic": "security",
+            "kind": "development",
+            "time_status": "planned",
+            "assertion": "reported",
+            "places": [
+              {
+                "mention": "Syria",
+                "lookup_name": "Syria",
+                "role": "origin",
+                "precision": "country"
+              },
+              {
+                "mention": "Saudi-led coalition",
+                "lookup_name": "Saudi-led coalition",
+                "role": "subject_area",
+                "precision": "unknown"
+              }
+            ]
+          }
+        ]
+      },
+      "error": "ValueError: Event evidence must be an exact nonempty source quote"
+    }
+  ],
+  "provenance": "Reconstructed from the user-pasted pilot outputs; no new model requests."
+}
