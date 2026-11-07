@@ -105,6 +105,15 @@ class GeoNamesGeocoder:
     def __call__(self, query):
         # Exact name lookup; do not turn an unmatched facility into a city point.
         parts = [normalize(p) for p in query.split(",")]
+        # Treat a possessive as country context only when its owner is a
+        # downloaded country name. Keep names such as "King's Island" intact.
+        possessive = re.fullmatch(r"(.+?)[’']s\s+(.+)", parts[0]) if len(parts) == 1 else None
+        if possessive:
+            countries = self.db.execute("""SELECT DISTINCT p.country FROM places p
+                JOIN names n ON p.id = n.place_id WHERE n.name = ? AND p.code = 'PCLI'""",
+                (possessive[1],)).fetchall()
+            if countries:
+                parts = [possessive[2], possessive[1]]
         rows = self.db.execute("""SELECT DISTINCT p.* FROM places p
             JOIN names n ON p.id = n.place_id WHERE n.name = ? ORDER BY p.id""", (parts[0],)).fetchall()
         context_ids = None

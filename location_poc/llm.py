@@ -38,6 +38,12 @@ Evidence must be nonempty exact contiguous quotes from the original message;
 each place mention must occur inside its evidence, which must occur inside the
 event evidence. Preserve original spelling and language of mentions.
 Distinguish event sites from actor origins, destinations and background places.
+Only extract geographic names as places, not generic descriptions such as
+'meeting room', 'the parliament', 'near nuclear facilities' or 'today\'s parliament
+session'. A government or legislature mentioned as an organization is not an
+event location. A named parliament building can be a site only when the report
+actually places the event there. Do not infer a capital or institutional address.
+Keep an event's places empty when no geographic event site is named.
 An explicitly named island, mountain, river, lake or other natural feature where
 an event occurs is an event_site with precision natural_feature. It is not a
 city, administrative area or facility. Keep the full named feature as the mention.

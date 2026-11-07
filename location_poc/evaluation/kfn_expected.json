@@ -1,0 +1,3109 @@
+{
+  "version": "kfn-evaluation-v1",
+  "status": "draft_assistant_annotations",
+  "independently_verified": false,
+  "source": "location_poc/KFN.txt",
+  "policy": {
+    "statements": "Retain as statements, not confirmed underlying incidents.",
+    "geography": "Label explicit geography and distinguish scope from physical event sites. Never invent coordinates.",
+    "timing": "Relative to publication. Planned events are retained separately.",
+    "granularity": "Primary developments plus distinct substantive actions; background and reactions may attach to a story.",
+    "links": "Only explicit replies/high-confidence duplicates are firm; provisional links require review.",
+    "review": "All annotations are drafts. review_required identifies particularly debatable judgments, not the only unreviewed rows."
+  },
+  "records": [
+    {
+      "message_id": 224830,
+      "telegram_message_id": 33893,
+      "published_at": "2026-11-07 05:48:06+00",
+      "text": "American embassies across the Middle East have issued updated travel advisories, warning of potential armed attacks by Iranian-backed Houthi forces and Iranian efforts to target US government officials throughout the region. \n\nUS citizens in the area are advised to monitor for potential flight cancellations, airspace closures, and broader travel disruptions.\n\n@KurdishFrontReports",
+      "text_sha256": "912327dd3ef7bb420c9a535f56dc0e2c2d2299340f1fb9e9f71a8caa46f6cd96",
+      "context": {
+        "grouped_id": null,
+        "reply_to_message_id": null,
+        "media_type": "MessageMediaPhoto"
+      },
+      "expected": {
+        "post_kind": "news",
+        "events": [
+          {
+            "event_type": "advisory",
+            "topic": "security",
+            "kind": "development",
+            "time_status": "current",
+            "assertion": "reported",
+            "evidence": "American embassies across the Middle East have issued updated travel advisories",
+            "places": [
+              {
+                "mention": "Middle East",
+                "role": "affected_area",
+                "precision": "region",
+                "lookup_name": "Middle East",
+                "span": [
+                  30,
+                  41
+                ]
+              }
+            ],
+            "key": "224830:1",
+            "evidence_span": [
+              0,
+              79
+            ]
+          }
+        ],
+        "notes": "Advisories are issued; attacks and travel disruptions are potential, not observed.",
+        "review_required": false,
+        "links": []
+      }
+    },
+    {
+      "message_id": 224831,
+      "telegram_message_id": 33892,
+      "published_at": "2026-11-06 22:22:47+00",
+      "text": "The missile strike on Iran's Qeshm Island hit an Iranian missile launcher that had been used to attack commercial vessels.\n\n@KurdishFrontReports",
+      "text_sha256": "cf1b906e2f32f07e7621a536f021f8b99c93f3ea8e019ff396bc22043ebe6187",
+      "context": {
+        "grouped_id": null,
+        "reply_to_message_id": 33891,
+        "media_type": null
+      },
+      "expected": {
+        "post_kind": "news",
+        "events": [
+          {
+            "event_type": "attack",
+            "topic": "security",
+            "kind": "incident",
+            "time_status": "current",
+            "assertion": "reported",
+            "evidence": "The missile strike on Iran's Qeshm Island hit an Iranian missile launcher",
+            "places": [
+              {
+                "mention": "Iran's Qeshm Island",
+                "role": "event_site",
+                "precision": "natural_feature",
+                "lookup_name": "Qeshm Island",
+                "span": [
+                  22,
+                  41
+                ]
+              }
+            ],
+            "key": "224831:1",
+            "evidence_span": [
+              0,
+              73
+            ]
+          }
+        ],
+        "notes": "Target detail updates the strike report; old vessel attacks are background.",
+        "review_required": false,
+        "links": [
+          {
+            "target_id": 224832,
+            "relation": "update",
+            "certainty": "explicit_reply"
+          }
+        ]
+      }
+    },
+    {
+      "message_id": 224832,
+      "telegram_message_id": 33891,
+      "published_at": "2026-11-06 22:22:47+00",
+      "text": "Tasnim: Two missiles have struck Iran's Qeshm Island.\n\n@KurdishFrontReports",
+      "text_sha256": "2976644916288c3f8aa42bc6f0e163b9888cbdead0cca1e88228f70ad2815279",
+      "context": {
+        "grouped_id": null,
+        "reply_to_message_id": null,
+        "media_type": null
+      },
+      "expected": {
+        "post_kind": "news",
+        "events": [
+          {
+            "event_type": "attack",
+            "topic": "security",
+            "kind": "incident",
+            "time_status": "current",
+            "assertion": "reported",
+            "evidence": "Two missiles have struck Iran's Qeshm Island.",
+            "places": [
+              {
+                "mention": "Iran's Qeshm Island",
+                "role": "event_site",
+                "precision": "natural_feature",
+                "lookup_name": "Qeshm Island",
+                "span": [
+                  33,
+                  52
+                ]
+              }
+            ],
+            "key": "224832:1",
+            "evidence_span": [
+              8,
+              53
+            ]
+          }
+        ],
+        "notes": "Reported by Tasnim; no exact launcher position.",
+        "review_required": false,
+        "links": []
+      }
+    },
+    {
+      "message_id": 224833,
+      "telegram_message_id": 33890,
+      "published_at": "2026-11-06 22:22:46+00",
+      "text": "Tomorrow's match against Galatasaray is one of the biggest tests in Amedspor's history. The financial and squad gap between the clubs is enormous, and playing at RAMS Park makes the challenge even harder.\n\nBut Amedspor have beaten giants before. In 2015, they stunned Galatasaray 2-0 in Istanbul while playing in the third division. More recently, they defeated Beşiktaş 3-2, Trabzonspor and Başakşehir during their remarkable start to life in the Süper Lig.\n\nDespite having a fraction of the resources of these established clubs, Amedspor have shown they can compete through teamwork, organisation and determination.\n\nTomorrow, another victory over Galatasaray would take them to the top of the league and prove that their rise is no coincidence. The opportunity is enormous.",
+      "text_sha256": "6b6b7ecce18943fb6f77318810bd2926dc224ffb5de6d1f9d3de6b3e56fe312a",
+      "context": {
+        "grouped_id": null,
+        "reply_to_message_id": null,
+        "media_type": "MessageMediaPhoto"
+      },
+      "expected": {
+        "post_kind": "mixed",
+        "events": [
+          {
+            "event_type": "sports_fixture",
+            "topic": "sports",
+            "kind": "development",
+            "time_status": "planned",
+            "assertion": "reported",
+            "evidence": "Tomorrow's match against Galatasaray is one of the biggest tests in Amedspor's history.",
+            "places": [
+              {
+                "mention": "RAMS Park",
+                "role": "event_site",
+                "precision": "site",
+                "lookup_name": "RAMS Park",
+                "span": [
+                  162,
+                  171
+                ]
+              }
+            ],
+            "key": "224833:1",
+            "evidence_span": [
+              0,
+              87
+            ]
+          }
+        ],
+        "notes": "Upcoming match is retained in planned view. Prior match results are background, not new events.",
+        "review_required": false,
+        "links": []
+      }
+    },
+    {
+      "message_id": 224834,
+      "telegram_message_id": 33889,
+      "published_at": "2026-11-06 22:21:08+00",
+      "text": "Fighter jets heard over the skies of Bahrain.\n\n@KurdishFrontReports",
+      "text_sha256": "3466f4e8adccf89c7d4c8c771f5b260a2fbc3a780a9e23db6b23645bb6fe6fa0",
+      "context": {
+        "grouped_id": null,
+        "reply_to_message_id": null,
+        "media_type": null
+      },
+      "expected": {
+        "post_kind": "news",
+        "events": [
+          {
+            "event_type": "air_activity",
+            "topic": "security",
+            "kind": "incident",
+            "time_status": "current",
+            "assertion": "reported",
+            "evidence": "Fighter jets heard over the skies of Bahrain.",
+            "places": [
+              {
+                "mention": "Bahrain",
+                "role": "event_site",
+                "precision": "country",
+                "lookup_name": "Bahrain",
+                "span": [
+                  37,
+                  44
+                ]
+              }
+            ],
+            "key": "224834:1",
+            "evidence_span": [
+              0,
+              45
+            ]
+          }
+        ],
+        "notes": "Country-level report; no flight path or attack inferred.",
+        "review_required": false,
+        "links": []
+      }
+    },
+    {
+      "message_id": 224835,
+      "telegram_message_id": 33887,
+      "published_at": "2026-11-06 19:02:37+00",
+      "text": "Iran is distributing iodine tablets to communities near nuclear facilities amid fears of renewed US attacks, The Times reported Friday, citing an unnamed health ministry official.\n\nThe official said Iran had sought to distribute tablets within two to three kilometers of nuclear facilities during each war.\n\n@KurdishFrontNews",
+      "text_sha256": "b31fbe9243af47926a86a94272f7f609f663c1e7344c1b3e07fd18a4d6c78c50",
+      "context": {
+        "grouped_id": null,
+        "reply_to_message_id": null,
+        "media_type": null
+      },
+      "expected": {
+        "post_kind": "news",
+        "events": [
+          {
+            "event_type": "public_health_operation",
+            "topic": "health",
+            "kind": "development",
+            "time_status": "current",
+            "assertion": "reported",
+            "evidence": "Iran is distributing iodine tablets to communities near nuclear facilities",
+            "places": [
+              {
+                "mention": "Iran",
+                "role": "affected_area",
+                "precision": "country",
+                "lookup_name": "Iran",
+                "span": [
+                  0,
+                  4
+                ]
+              }
+            ],
+            "key": "224835:1",
+            "evidence_span": [
+              0,
+              74
+            ]
+          }
+        ],
+        "notes": "Retain national scope. Unnamed facilities and two-to-three-kilometer distances cannot establish sites.",
+        "review_required": false,
+        "links": []
+      }
+    },
+    {
+      "message_id": 224836,
+      "telegram_message_id": 33886,
+      "published_at": "2026-11-06 13:19:46+00",
+      "text": "Israel Channel 14 reports that the Israeli military remains on high alert, anticipating a decision from the United States to resume the war with Iran.\n\n@KurdishFrontNews",
+      "text_sha256": "57e62cf0802d3d2e47a53154754944869b861ee69883cd64d53f820cfea02cf3",
+      "context": {
+        "grouped_id": null,
+        "reply_to_message_id": null,
+        "media_type": null
+      },
+      "expected": {
+        "post_kind": "news",
+        "events": [
+          {
+            "event_type": "military_readiness",
+            "topic": "security",
+            "kind": "development",
+            "time_status": "current",
+            "assertion": "reported",
+            "evidence": "the Israeli military remains on high alert",
+            "places": [],
+            "key": "224836:1",
+            "evidence_span": [
+              31,
+              73
+            ]
+          }
+        ],
+        "notes": "Military actor affiliation does not establish the location of deployed units. War resumption is anticipated.",
+        "review_required": false,
+        "links": []
+      }
+    },
+    {
+      "message_id": 224837,
+      "telegram_message_id": 33885,
+      "published_at": "2026-11-06 10:53:53+00",
+      "text": "Islamic Union (Yegertu) leader Salahaddin Bahaddin is currently in Turkey, meeting with AKP and government officials. \n\nHis party, which holds 7 of the 100 seats in the Kurdistan Parliament and is known to be close to Ankara, boycotted the recent parliament session.\n\n@KurdishFrontNews",
+      "text_sha256": "8931eb56915b19cb3ec9636bea6d36be9a6977747c9576ac1e872cc5a05082e6",
+      "context": {
+        "grouped_id": null,
+        "reply_to_message_id": null,
+        "media_type": "MessageMediaPhoto"
+      },
+      "expected": {
+        "post_kind": "news",
+        "events": [
+          {
+            "event_type": "meeting",
+            "topic": "politics",
+            "kind": "development",
+            "time_status": "current",
+            "assertion": "reported",
+            "evidence": "Islamic Union (Yegertu) leader Salahaddin Bahaddin is currently in Turkey, meeting with AKP and government officials.",
+            "places": [
+              {
+                "mention": "Turkey",
+                "role": "event_site",
+                "precision": "country",
+                "lookup_name": "Turkey",
+                "span": [
+                  67,
+                  73
+                ]
+              }
+            ],
+            "key": "224837:1",
+            "evidence_span": [
+              0,
+              117
+            ]
+          }
+        ],
+        "notes": "Turkey is explicit. Ankara denotes political affiliation here, not a confirmed venue.",
+        "review_required": false,
+        "links": []
+      }
+    },
+    {
+      "message_id": 224838,
+      "telegram_message_id": 33884,
+      "published_at": "2026-11-06 09:21:34+00",
+      "text": "",
+      "text_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "context": {
+        "grouped_id": 14351655149335242,
+        "reply_to_message_id": null,
+        "media_type": "MessageMediaPhoto"
+      },
+      "expected": {
+        "post_kind": "media",
+        "events": [],
+        "notes": "Empty album photo; associate by grouped_id if caption is available, without inventing an event.",
+        "review_required": false,
+        "links": []
+      }
+    },
+    {
+      "message_id": 224839,
+      "telegram_message_id": 33883,
+      "published_at": "2026-11-06 09:21:33+00",
+      "text": "Samuel Ballet, the Amedspor player who scored a hat-trick against Eyüpspor, has been handed a three-match suspension by the Turkish PFDK (Professional Football Disciplinary Board).",
+      "text_sha256": "1b6dcef37b642d4a2d1d2562965fede080a2c07b05a1e2b5a55760afa0d401ba",
+      "context": {
+        "grouped_id": 14351655149335242,
+        "reply_to_message_id": null,
+        "media_type": "MessageMediaPhoto"
+      },
+      "expected": {
+        "post_kind": "news",
+        "events": [
+          {
+            "event_type": "disciplinary_action",
+            "topic": "sports",
+            "kind": "development",
+            "time_status": "current",
+            "assertion": "reported",
+            "evidence": "has been handed a three-match suspension by the Turkish PFDK (Professional Football Disciplinary Board).",
+            "places": [],
+            "key": "224839:1",
+            "evidence_span": [
+              76,
+              180
+            ]
+          }
+        ],
+        "notes": "Institutional decision without a stated physical location; prior hat-trick is background.",
+        "review_required": false,
+        "links": []
+      }
+    },
+    {
+      "message_id": 224840,
+      "telegram_message_id": 33882,
+      "published_at": "2026-11-06 07:54:08+00",
+      "text": "In the Europa League, Celtic fans raised the Kurdistan flag during their match against Beşiktaş.\n\nAs a result, clashes broke out between the fans of both clubs!\n\nCeltic won the match 3–2.\n\n@KurdishFrontReports",
+      "text_sha256": "3b68b8af5c7435f3169a794c80cc0daeb7e427c990636df8c2850d886cd86b1a",
+      "context": {
+        "grouped_id": null,
+        "reply_to_message_id": null,
+        "media_type": "MessageMediaPhoto"
+      },
+      "expected": {
+        "post_kind": "news",
+        "events": [
+          {
+            "event_type": "clash",
+            "topic": "security",
+            "kind": "incident",
+            "time_status": "current",
+            "assertion": "reported",
+            "evidence": "clashes broke out between the fans of both clubs!",
+            "places": [],
+            "key": "224840:1",
+            "evidence_span": [
+              111,
+              160
+            ]
+          },
+          {
+            "event_type": "sports_result",
+            "topic": "sports",
+            "kind": "development",
+            "time_status": "current",
+            "assertion": "reported",
+            "evidence": "Celtic won the match 3–2.",
+            "places": [],
+            "key": "224840:2",
+            "evidence_span": [
+              162,
+              187
+            ]
+          }
+        ],
+        "notes": "Neither club name establishes the venue; flag display is context to the clash. Two event types coexist.",
+        "review_required": false,
+        "links": []
+      }
+    },
+    {
+      "message_id": 224841,
+      "telegram_message_id": 33881,
+      "published_at": "2026-11-06 07:25:42+00",
+      "text": "Turkey Suspends Turkmen Gas Imports via Iran Due to United States Pressure.\n\nThe Minister of Energy of Turkey stated that concerns regarding United States sanctions have prevented Ankara from resuming gas supplies through Iranian infrastructure.\n\n@KurdishFrontNews",
+      "text_sha256": "1f4b9d9aa126c7e3f1df3fb51651319673eff703af3c064d527cafc919379f17",
+      "context": {
+        "grouped_id": null,
+        "reply_to_message_id": null,
+        "media_type": null
+      },
+      "expected": {
+        "post_kind": "news",
+        "events": [
+          {
+            "event_type": "trade_restriction",
+            "topic": "economy",
+            "kind": "development",
+            "time_status": "current",
+            "assertion": "reported",
+            "evidence": "Turkey Suspends Turkmen Gas Imports via Iran Due to United States Pressure.",
+            "places": [
+              {
+                "mention": "Turkey",
+                "role": "affected_area",
+                "precision": "country",
+                "lookup_name": "Turkey",
+                "span": [
+                  0,
+                  6
+                ]
+              },
+              {
+                "mention": "Iran",
+                "role": "transit",
+                "precision": "country",
+                "lookup_name": "Iran",
+                "span": [
+                  40,
+                  44
+                ]
+              }
+            ],
+            "key": "224841:1",
+            "evidence_span": [
+              0,
+              75
+            ]
+          }
+        ],
+        "notes": "Country-level trade action; no pipeline or border coordinates. Do not geocode Ankara as a venue.",
+        "review_required": false,
+        "links": []
+      }
+    },
+    {
+      "message_id": 224842,
+      "telegram_message_id": 33880,
+      "published_at": "2026-11-06 07:23:48+00",
+      "text": "KRG says 872 road projects covering 3,400 km have been completed under the Ninth Cabinet at a cost of over IQD 1.148 trillion, while 522 more projects worth over IQD 3.3 trillion remain under construction.\n\n@KurdishFrontNews",
+      "text_sha256": "363e036a714054fa350afea1cf62f402faabb5967c83ea84b5764ea7abecdc30",
+      "context": {
+        "grouped_id": null,
+        "reply_to_message_id": null,
+        "media_type": null
+      },
+      "expected": {
+        "post_kind": "news",
+        "events": [
+          {
+            "event_type": "infrastructure_progress",
+            "topic": "infrastructure",
+            "kind": "development",
+            "time_status": "current",
+            "assertion": "reported",
+            "evidence": "872 road projects covering 3,400 km have been completed under the Ninth Cabinet",
+            "places": [],
+            "key": "224842:1",
+            "evidence_span": [
+              9,
+              88
+            ]
+          },
+          {
+            "event_type": "infrastructure_progress",
+            "topic": "infrastructure",
+            "kind": "development",
+            "time_status": "current",
+            "assertion": "reported",
+            "evidence": "522 more projects worth over IQD 3.3 trillion remain under construction.",
+            "places": [],
+            "key": "224842:2",
+            "evidence_span": [
+              133,
+              205
+            ]
+          }
+        ],
+        "notes": "Aggregate progress, not 1,394 individually located projects. KRG is an organization; region scope requires entity context.",
+        "review_required": true,
+        "links": []
+      }
+    },
+    {
+      "message_id": 224843,
+      "telegram_message_id": 33879,
+      "published_at": "2026-11-05 22:45:29+00",
+      "text": "According to Iraqi media:\n\nThe Patriotic Union of Kurdistan (PUK) requests Baghdad to calculate the budget of Sulaymaniyah and Halabja independently from the Kurdistan Region.\n\n@KurdishFrontReports",
+      "text_sha256": "32684e1564e3c9f39ba556eeb65a4896937a0d1e0942880143c128791a917766",
+      "context": {
+        "grouped_id": null,
+        "reply_to_message_id": null,
+        "media_type": "MessageMediaPhoto"
+      },
+      "expected": {
+        "post_kind": "news",
+        "events": [
+          {
+            "event_type": "budget_request",
+            "topic": "politics",
+            "kind": "development",
+            "time_status": "current",
+            "assertion": "reported",
+            "evidence": "requests Baghdad to calculate the budget of Sulaymaniyah and Halabja independently from the Kurdistan Region.",
+            "places": [
+              {
+                "mention": "Sulaymaniyah",
+                "role": "affected_area",
+                "precision": "administrative_area",
+                "lookup_name": "Sulaymaniyah",
+                "span": [
+                  110,
+                  122
+                ]
+              },
+              {
+                "mention": "Halabja",
+                "role": "affected_area",
+                "precision": "administrative_area",
+                "lookup_name": "Halabja",
+                "span": [
+                  127,
+                  134
+                ]
+              },
+              {
+                "mention": "Kurdistan Region",
+                "role": "affected_area",
+                "precision": "administrative_area",
+                "lookup_name": "Kurdistan Region",
+                "span": [
+                  158,
+                  174
+                ]
+              }
+            ],
+            "key": "224843:1",
+            "evidence_span": [
+              66,
+              175
+            ]
+          }
+        ],
+        "notes": "Request, not implemented budget separation. Province interpretation is provisional; Baghdad is the addressee.",
+        "review_required": true,
+        "links": []
+      }
+    },
+    {
+      "message_id": 224844,
+      "telegram_message_id": 33878,
+      "published_at": "2026-11-05 22:45:29+00",
+      "text": "Tomorrow, Tom Barrack will visit Dabashan in Sulaymaniyah for a meeting with Bafel Talabani.\n\n@KurdishFrontReports",
+      "text_sha256": "ef34e6aca4ad3f4a6c3cf3d31d9525d7bfdf778017f6b6c07fd5a77229c6a141",
+      "context": {
+        "grouped_id": null,
+        "reply_to_message_id": null,
+        "media_type": "MessageMediaPhoto"
+      },
+      "expected": {
+        "post_kind": "news",
+        "events": [
+          {
+            "event_type": "meeting",
+            "topic": "politics",
+            "kind": "development",
+            "time_status": "planned",
+            "assertion": "reported",
+            "evidence": "Tomorrow, Tom Barrack will visit Dabashan in Sulaymaniyah for a meeting with Bafel Talabani.",
+            "places": [
+              {
+                "mention": "Dabashan",
+                "role": "event_site",
+                "precision": "unknown",
+                "lookup_name": "Dabashan",
+                "span": [
+                  33,
+                  41
+                ]
+              },
+              {
+                "mention": "Sulaymaniyah",
+                "role": "parent_context",
+                "precision": "city",
+                "lookup_name": "Sulaymaniyah",
+                "span": [
+                  45,
+                  57
+                ]
+              }
+            ],
+            "key": "224844:1",
+            "evidence_span": [
+              0,
+              92
+            ]
+          }
+        ],
+        "notes": "Resolve tomorrow relative to publication; Dabashan feature type needs review.",
+        "review_required": true,
+        "links": []
+      }
+    },
+    {
+      "message_id": 224845,
+      "telegram_message_id": 33877,
+      "published_at": "2026-11-05 22:11:45+00",
+      "text": "Iraq's Foreign Minister: \n\nA resumption of military operations between the United States and Iran is likely and no longer a secret.\n\n@KurdishFrontReports",
+      "text_sha256": "57da62b57549f8afd1e23f5f3ee5bcff7ab3cfc0ca38d3dc72b2d32504274e5a",
+      "context": {
+        "grouped_id": null,
+        "reply_to_message_id": null,
+        "media_type": null
+      },
+      "expected": {
+        "post_kind": "statement",
+        "events": [
+          {
+            "event_type": "public_statement",
+            "topic": "security",
+            "kind": "statement",
+            "time_status": "current",
+            "assertion": "reported",
+            "evidence": "A resumption of military operations between the United States and Iran is likely and no longer a secret.",
+            "places": [],
+            "key": "224845:1",
+            "evidence_span": [
+              27,
+              131
+            ]
+          }
+        ],
+        "notes": "An attributed prediction, not an observed or scheduled operation.",
+        "review_required": false,
+        "links": []
+      }
+    },
+    {
+      "message_id": 224846,
+      "telegram_message_id": 33876,
+      "published_at": "2026-11-05 22:05:59+00",
+      "text": "IRAQ NOTAM ALERT: \n\nTemporary airspace restrictions Nov 7–11, 0500–1100 UTC, due to military operations.\n\nAll overflights and landings at Baghdad (ORBI), Erbil (ORER), Sulaimaniyah (ORSJ), and Kirkuk (ORKK) must follow strict mandatory flight corridors and ATC radar vectors.\n\n@KurdishFrontReports",
+      "text_sha256": "980686d37f490d66e157ad26122e1d8a871bcda82995d1ae9e48d153b9d1de9d",
+      "context": {
+        "grouped_id": null,
+        "reply_to_message_id": null,
+        "media_type": "MessageMediaPhoto"
+      },
+      "expected": {
+        "post_kind": "news",
+        "events": [
+          {
+            "event_type": "airspace_restriction",
+            "topic": "transport",
+            "kind": "development",
+            "time_status": "planned",
+            "assertion": "reported",
+            "evidence": "Temporary airspace restrictions Nov 7–11, 0500–1100 UTC, due to military operations.",
+            "places": [
+              {
+                "mention": "IRAQ",
+                "role": "affected_area",
+                "precision": "country",
+                "lookup_name": "Iraq",
+                "span": [
+                  0,
+                  4
+                ]
+              },
+              {
+                "mention": "Baghdad (ORBI)",
+                "role": "affected_area",
+                "precision": "site",
+                "lookup_name": "Baghdad airport",
+                "span": [
+                  138,
+                  152
+                ]
+              },
+              {
+                "mention": "Erbil (ORER)",
+                "role": "affected_area",
+                "precision": "site",
+                "lookup_name": "Erbil airport",
+                "span": [
+                  154,
+                  166
+                ]
+              },
+              {
+                "mention": "Sulaimaniyah (ORSJ)",
+                "role": "affected_area",
+                "precision": "site",
+                "lookup_name": "Sulaimaniyah airport",
+                "span": [
+                  168,
+                  187
+                ]
+              },
+              {
+                "mention": "Kirkuk (ORKK)",
+                "role": "affected_area",
+                "precision": "site",
+                "lookup_name": "Kirkuk airport",
+                "span": [
+                  193,
+                  206
+                ]
+              }
+            ],
+            "key": "224846:1",
+            "evidence_span": [
+              20,
+              104
+            ]
+          }
+        ],
+        "notes": "Planned as of publication; active only during stated daily UTC windows. No invented corridor geometry.",
+        "review_required": false,
+        "links": []
+      }
+    },
+    {
+      "message_id": 224847,
+      "telegram_message_id": 33875,
+      "published_at": "2026-11-05 21:49:43+00",
+      "text": "U.S. Department of State announced that Washington supports a strong and self-reliant Kurdistan Region.\n\n@KurdishFrontReports",
+      "text_sha256": "13a46e0d53308b31e6020c073439a01cd7b89a57e34200f1077fce8d99563fb7",
+      "context": {
+        "grouped_id": null,
+        "reply_to_message_id": null,
+        "media_type": "MessageMediaPhoto"
+      },
+      "expected": {
+        "post_kind": "statement",
+        "events": [
+          {
+            "event_type": "public_statement",
+            "topic": "politics",
+            "kind": "statement",
+            "time_status": "current",
+            "assertion": "reported",
+            "evidence": "U.S. Department of State announced that Washington supports a strong and self-reliant Kurdistan Region.",
+            "places": [
+              {
+                "mention": "Kurdistan Region",
+                "role": "subject_area",
+                "precision": "administrative_area",
+                "lookup_name": "Kurdistan Region",
+                "span": [
+                  86,
+                  102
+                ]
+              }
+            ],
+            "key": "224847:1",
+            "evidence_span": [
+              0,
+              103
+            ]
+          }
+        ],
+        "notes": "Policy stance concerns a region; Washington is metonymic, not a speech venue.",
+        "review_required": false,
+        "links": []
+      }
+    },
+    {
+      "message_id": 224848,
+      "telegram_message_id": 33874,
+      "published_at": "2026-11-05 21:32:11+00",
+      "text": "U.S. President Trump:\nWe’re going to do a lot of things. You’ll be seeing a lot of things over the next week, two weeks. \n\nWe have a lot of things cooking.\n\n@KurdishFrontReports",
+      "text_sha256": "3df0172cc249472c215e7f646ee0da9372d23427c1eaf0f417cb8f90547c4e2d",
+      "context": {
+        "grouped_id": null,
+        "reply_to_message_id": null,
+        "media_type": null
+      },
+      "expected": {
+        "post_kind": "statement",
+        "events": [
+          {
+            "event_type": "public_statement",
+            "topic": "politics",
+            "kind": "statement",
+            "time_status": "current",
+            "assertion": "reported",
+            "evidence": "We have a lot of things cooking.",
+            "places": [],
+            "key": "224848:1",
+            "evidence_span": [
+              123,
+              155
+            ]
+          }
+        ],
+        "notes": "Vague statement; no specific future action or site.",
+        "review_required": false,
+        "links": []
+      }
+    },
+    {
+      "message_id": 224849,
+      "telegram_message_id": 33873,
+      "published_at": "2026-11-05 20:02:03+00",
+      "text": "Bafel Talabani:\n\n\"If the situation is about fear, fear lives in my pocket. But we never try to take your votes.\"\n\n@KurdishFrontNews",
+      "text_sha256": "99bafe15918b0c16ee8e63f86513d9b7d801406c4c988f1cbc858eb7f74fb5dc",
+      "context": {
+        "grouped_id": null,
+        "reply_to_message_id": null,
+        "media_type": "MessageMediaDocument"
+      },
+      "expected": {
+        "post_kind": "statement",
+        "events": [
+          {
+            "event_type": "public_statement",
+            "topic": "politics",
+            "kind": "statement",
+            "time_status": "current",
+            "assertion": "reported",
+            "evidence": "If the situation is about fear, fear lives in my pocket.",
+            "places": [],
+            "key": "224849:1",
+            "evidence_span": [
+              18,
+              74
+            ]
+          }
+        ],
+        "notes": "Rhetoric, no concrete new action or geography.",
+        "review_required": false,
+        "links": []
+      }
+    },
+    {
+      "message_id": 224850,
+      "telegram_message_id": 33872,
+      "published_at": "2026-11-05 19:52:07+00",
+      "text": "Bafel Talabani: \n\n\"I visited Erbil more than 15 times to form a government, but each time, they sabotaged the process.\"\n\n@KurdishFrontNews",
+      "text_sha256": "c38ea83f8a37ce03b32254e1cbe04901513588a0c3ac6ac9ca120d149e95b527",
+      "context": {
+        "grouped_id": null,
+        "reply_to_message_id": null,
+        "media_type": "MessageMediaDocument"
+      },
+      "expected": {
+        "post_kind": "statement",
+        "events": [
+          {
+            "event_type": "public_statement",
+            "topic": "politics",
+            "kind": "statement",
+            "time_status": "current",
+            "assertion": "reported",
+            "evidence": "I visited Erbil more than 15 times to form a government, but each time, they sabotaged the process.",
+            "places": [
+              {
+                "mention": "Erbil",
+                "role": "background",
+                "precision": "city",
+                "lookup_name": "Erbil",
+                "span": [
+                  29,
+                  34
+                ]
+              }
+            ],
+            "key": "224850:1",
+            "evidence_span": [
+              19,
+              118
+            ]
+          }
+        ],
+        "notes": "Retrospective claim about unspecified visits; do not create 15 current meetings.",
+        "review_required": false,
+        "links": []
+      }
+    },
+    {
+      "message_id": 224851,
+      "telegram_message_id": 33870,
+      "published_at": "2026-11-05 19:49:35+00",
+      "text": "Bafil Jalal Talabani to KDP:\n\n\"After you do something, why are you afraid? Why do you mobilize troops? No one is coming after you... We will not allow a single drop of blood to be shed in the Kurdistan Region.\"\n\n@KurdishFrontNews",
+      "text_sha256": "17fb954cacb59e3e5b48679728b6b1a1646c0f11a4483a7f89464c1ebf3efa7d",
+      "context": {
+        "grouped_id": null,
+        "reply_to_message_id": null,
+        "media_type": null
+      },
+      "expected": {
+        "post_kind": "statement",
+        "events": [
+          {
+            "event_type": "public_statement",
+            "topic": "politics",
+            "kind": "statement",
+            "time_status": "current",
+            "assertion": "reported",
+            "evidence": "We will not allow a single drop of blood to be shed in the Kurdistan Region.",
+            "places": [
+              {
+                "mention": "Kurdistan Region",
+                "role": "subject_area",
+                "precision": "administrative_area",
+                "lookup_name": "Kurdistan Region",
+                "span": [
+                  192,
+                  208
+                ]
+              }
+            ],
+            "key": "224851:1",
+            "evidence_span": [
+              133,
+              209
+            ]
+          }
+        ],
+        "notes": "Rhetorical accusation about mobilization is not independently an observed troop movement.",
+        "review_required": true,
+        "links": []
+      }
+    },
+    {
+      "message_id": 224852,
+      "telegram_message_id": 33869,
+      "published_at": "2026-11-05 19:47:13+00",
+      "text": "Aras Sheikh Jangi to PUK leadership:\n\n\"In the morning travel to Erbil and solve your issues there.\"\n\n@KurdishFrontNews",
+      "text_sha256": "c9b804c00e5d7c38c57a83127bdce64af6e2669dd80508a0f2e3f1463aa1560d",
+      "context": {
+        "grouped_id": null,
+        "reply_to_message_id": null,
+        "media_type": null
+      },
+      "expected": {
+        "post_kind": "statement",
+        "events": [
+          {
+            "event_type": "public_statement",
+            "topic": "politics",
+            "kind": "statement",
+            "time_status": "current",
+            "assertion": "reported",
+            "evidence": "In the morning travel to Erbil and solve your issues there.",
+            "places": [
+              {
+                "mention": "Erbil",
+                "role": "destination",
+                "precision": "city",
+                "lookup_name": "Erbil",
+                "span": [
+                  64,
+                  69
+                ]
+              }
+            ],
+            "key": "224852:1",
+            "evidence_span": [
+              39,
+              98
+            ]
+          }
+        ],
+        "notes": "Advice is not a scheduled or completed visit.",
+        "review_required": false,
+        "links": []
+      }
+    },
+    {
+      "message_id": 224853,
+      "telegram_message_id": 33868,
+      "published_at": "2026-11-05 19:35:06+00",
+      "text": "Bafel Talabani: \n\n\"The parliament has been dissolved, and a minority within the party does not respect the voices of the voters.\"\n\n@KurdishFrontNews",
+      "text_sha256": "16bfb0c930faa0a6ea62f21b95e3f52ab45c4724aa98eefccc405dd889c8c2ce",
+      "context": {
+        "grouped_id": null,
+        "reply_to_message_id": null,
+        "media_type": "MessageMediaDocument"
+      },
+      "expected": {
+        "post_kind": "statement",
+        "events": [
+          {
+            "event_type": "institutional_status_claim",
+            "topic": "politics",
+            "kind": "statement",
+            "time_status": "current",
+            "assertion": "reported",
+            "evidence": "The parliament has been dissolved",
+            "places": [],
+            "key": "224853:1",
+            "evidence_span": [
+              19,
+              52
+            ]
+          }
+        ],
+        "notes": "Attribute dissolution claim to speaker. Do not reconcile contradictory reports by inventing a confirmed status.",
+        "review_required": true,
+        "links": []
+      }
+    },
+    {
+      "message_id": 224854,
+      "telegram_message_id": 33867,
+      "published_at": "2026-11-05 19:20:27+00",
+      "text": "Bafel Talabani: \n\n\"We will establish the government, the region, and the minister in Sulaymaniyah.\"\n\n\"You started it, I'll finish it.\"\n\n@KurdishFrontNews",
+      "text_sha256": "555384ada0ae9fec69a1f281c80950138d0d85e8c82a218c68b618bd534e0851",
+      "context": {
+        "grouped_id": null,
+        "reply_to_message_id": null,
+        "media_type": "MessageMediaPhoto"
+      },
+      "expected": {
+        "post_kind": "statement",
+        "events": [
+          {
+            "event_type": "administration_proposal",
+            "topic": "politics",
+            "kind": "statement",
+            "time_status": "planned",
+            "assertion": "reported",
+            "evidence": "We will establish the government, the region, and the minister in Sulaymaniyah.",
+            "places": [
+              {
+                "mention": "Sulaymaniyah",
+                "role": "subject_area",
+                "precision": "unknown",
+                "lookup_name": "Sulaymaniyah",
+                "span": [
+                  85,
+                  97
+                ]
+              }
+            ],
+            "key": "224854:1",
+            "evidence_span": [
+              19,
+              98
+            ]
+          }
+        ],
+        "notes": "Declared intention, not an established administration. City versus province scope is unclear.",
+        "review_required": true,
+        "links": []
+      }
+    },
+    {
+      "message_id": 224855,
+      "telegram_message_id": 33866,
+      "published_at": "2026-11-05 19:18:10+00",
+      "text": "BREAKING: \n\nPUK leader Bafel Talabani announces the withdrawal of his party from the Kurdistan Regional Government.\n\n@KurdishFrontNews",
+      "text_sha256": "2c088ae55ae1060f26535e2c4af16c7b0d94e40d5cfaaa376322b4b2dbe058d1",
+      "context": {
+        "grouped_id": null,
+        "reply_to_message_id": null,
+        "media_type": "MessageMediaDocument"
+      },
+      "expected": {
+        "post_kind": "news",
+        "events": [
+          {
+            "event_type": "government_withdrawal",
+            "topic": "politics",
+            "kind": "development",
+            "time_status": "current",
+            "assertion": "reported",
+            "evidence": "PUK leader Bafel Talabani announces the withdrawal of his party from the Kurdistan Regional Government.",
+            "places": [],
+            "key": "224855:1",
+            "evidence_span": [
+              12,
+              115
+            ]
+          }
+        ],
+        "notes": "Institutional action is an event even with no physical site. KRG is not a facility name.",
+        "review_required": false,
+        "links": []
+      }
+    },
+    {
+      "message_id": 224856,
+      "telegram_message_id": 33864,
+      "published_at": "2026-11-05 19:08:27+00",
+      "text": "The United States held secret talks with Iran about deporting Iranian asylum seekers back to the country in the middle of the ongoing war, where the government acknowledged, in court, the deportees could face certain death at the hands of the regime. - AP\n\n@KurdishFrontReports",
+      "text_sha256": "30e0c4f0b8cab9ffae0258864a1d553b0edb27078c1b8118b46aa8bc024bd5f2",
+      "context": {
+        "grouped_id": null,
+        "reply_to_message_id": null,
+        "media_type": "MessageMediaPhoto"
+      },
+      "expected": {
+        "post_kind": "news",
+        "events": [
+          {
+            "event_type": "meeting",
+            "topic": "politics",
+            "kind": "development",
+            "time_status": "unknown",
+            "assertion": "reported",
+            "evidence": "The United States held secret talks with Iran about deporting Iranian asylum seekers back to the country",
+            "places": [],
+            "key": "224856:1",
+            "evidence_span": [
+              0,
+              104
+            ]
+          }
+        ],
+        "notes": "Reported completed talks, timing unspecified; country participants are not meeting sites. Potential deportations are not completed.",
+        "review_required": true,
+        "links": []
+      }
+    },
+    {
+      "message_id": 224857,
+      "telegram_message_id": 33863,
+      "published_at": "2026-11-05 16:43:15+00",
+      "text": "Thousands of U.S. military personnel, more than 10 warships, and bases across the Middle East and United States are on standby for potential large-scale operations against Iran if President Trump gives the order, according to The New York Times.\n\nU.S. and Israeli forces have drawn up plans for a short, intense campaign targeting Iranian energy infrastructure, nuclear sites, missile and drone stockpiles.\n\n@KurdishFrontNews",
+      "text_sha256": "1c9e5d011a800ad728a57b656a63a7ca3d4963c98be2ba22c0e0d211f15f4e9c",
+      "context": {
+        "grouped_id": null,
+        "reply_to_message_id": null,
+        "media_type": null
+      },
+      "expected": {
+        "post_kind": "news",
+        "events": [
+          {
+            "event_type": "military_readiness",
+            "topic": "security",
+            "kind": "development",
+            "time_status": "current",
+            "assertion": "reported",
+            "evidence": "Thousands of U.S. military personnel, more than 10 warships, and bases across the Middle East and United States are on standby",
+            "places": [
+              {
+                "mention": "Middle East",
+                "role": "affected_area",
+                "precision": "region",
+                "lookup_name": "Middle East",
+                "span": [
+                  82,
+                  93
+                ]
+              },
+              {
+                "mention": "United States",
+                "role": "affected_area",
+                "precision": "country",
+                "lookup_name": "United States",
+                "span": [
+                  98,
+                  111
+                ]
+              }
+            ],
+            "key": "224857:1",
+            "evidence_span": [
+              0,
+              126
+            ]
+          },
+          {
+            "event_type": "military_planning",
+            "topic": "security",
+            "kind": "development",
+            "time_status": "current",
+            "assertion": "reported",
+            "evidence": "U.S. and Israeli forces have drawn up plans for a short, intense campaign targeting Iranian energy infrastructure, nuclear sites, missile and drone stockpiles.",
+            "places": [],
+            "key": "224857:2",
+            "evidence_span": [
+              247,
+              406
+            ]
+          }
+        ],
+        "notes": "Planning and readiness are reported actions; conditional attack is not occurring. No specific targets or bases are named.",
+        "review_required": false,
+        "links": []
+      }
+    },
+    {
+      "message_id": 224858,
+      "telegram_message_id": 33862,
+      "published_at": "2026-11-05 16:23:55+00",
+      "text": "Iran-affiliated Sabreen News:\n\nAfter leaving the meeting room, Bafil Talabani, leader of the PUK, assaulted and injured one of the bodyguards of the PUK-affiliated President of Iraq, Nizar Amedi.\n\n@KurdishFrontNews",
+      "text_sha256": "f012444fe6ce445fe9d577ebe8b8d76e1f8955e10de4a5fae46db47f0833a84d",
+      "context": {
+        "grouped_id": null,
+        "reply_to_message_id": null,
+        "media_type": "MessageMediaWebPage"
+      },
+      "expected": {
+        "post_kind": "news",
+        "events": [
+          {
+            "event_type": "assault",
+            "topic": "security",
+            "kind": "incident",
+            "time_status": "current",
+            "assertion": "reported",
+            "evidence": "Bafil Talabani, leader of the PUK, assaulted and injured one of the bodyguards",
+            "places": [],
+            "key": "224858:1",
+            "evidence_span": [
+              63,
+              141
+            ]
+          }
+        ],
+        "notes": "Allegation attributed to Sabreen. Meeting room supplies no geographic identity; do not infer a venue.",
+        "review_required": false,
+        "links": []
+      }
+    },
+    {
+      "message_id": 224859,
+      "telegram_message_id": 33860,
+      "published_at": "2026-11-05 13:24:05+00",
+      "text": "",
+      "text_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "context": {
+        "grouped_id": 14351080361925754,
+        "reply_to_message_id": null,
+        "media_type": "MessageMediaDocument"
+      },
+      "expected": {
+        "post_kind": "media",
+        "events": [],
+        "notes": "Empty document/video album item; use album caption if available.",
+        "review_required": false,
+        "links": []
+      }
+    },
+    {
+      "message_id": 224860,
+      "telegram_message_id": 33859,
+      "published_at": "2026-11-05 13:24:05+00",
+      "text": "The 8th convoy of displaced persons from Sere Kaniye returns home!\n\nThe second segment of the seventh convoy has set off toward the countryside of the city of Sere Kaniye, consisting of 477 families.\n\nThe convoy consists of approximately 800 families",
+      "text_sha256": "252462304645c08dfc6d75791d895df6ceb7fc1519f3467c93cf484a3efd8692",
+      "context": {
+        "grouped_id": 14351080361925754,
+        "reply_to_message_id": null,
+        "media_type": "MessageMediaDocument"
+      },
+      "expected": {
+        "post_kind": "news",
+        "events": [
+          {
+            "event_type": "displacement_return",
+            "topic": "humanitarian",
+            "kind": "development",
+            "time_status": "current",
+            "assertion": "reported",
+            "evidence": "The second segment of the seventh convoy has set off toward the countryside of the city of Sere Kaniye, consisting of 477 families.",
+            "places": [
+              {
+                "mention": "Sere Kaniye",
+                "role": "destination",
+                "precision": "approximate",
+                "lookup_name": "Sere Kaniye countryside",
+                "span": [
+                  41,
+                  52
+                ]
+              }
+            ],
+            "key": "224860:1",
+            "evidence_span": [
+              68,
+              199
+            ]
+          }
+        ],
+        "notes": "Departed convoy is not confirmed arrival. Seventh/eighth convoy and 477/800 family counts conflict; preserve uncertainty.",
+        "review_required": true,
+        "links": []
+      }
+    },
+    {
+      "message_id": 224861,
+      "telegram_message_id": 33858,
+      "published_at": "2026-11-05 08:20:20+00",
+      "text": "Thomas Massie to trigger House vote next week to impeach War Secretary Pete Hegseth over \"illegal war\" with Iran. \n\n@KurdishFrontNews",
+      "text_sha256": "ac4ed54f207e3a75846e4e2b647d14e8c2e544490bb450c36d138f3d1a76e0fe",
+      "context": {
+        "grouped_id": null,
+        "reply_to_message_id": null,
+        "media_type": "MessageMediaPhoto"
+      },
+      "expected": {
+        "post_kind": "news",
+        "events": [
+          {
+            "event_type": "parliamentary_vote",
+            "topic": "politics",
+            "kind": "development",
+            "time_status": "planned",
+            "assertion": "reported",
+            "evidence": "Thomas Massie to trigger House vote next week to impeach War Secretary Pete Hegseth",
+            "places": [],
+            "key": "224861:1",
+            "evidence_span": [
+              0,
+              83
+            ]
+          }
+        ],
+        "notes": "Planned initiation, not successful impeachment; no explicit physical venue.",
+        "review_required": false,
+        "links": []
+      }
+    },
+    {
+      "message_id": 224862,
+      "telegram_message_id": 33857,
+      "published_at": "2026-11-05 08:15:59+00",
+      "text": "Prime Minister Masrour Barzani Opens Strategic Korre-Shaqlawa-Qandil Road and Two Tunnels.\n\nThe major infrastructure project, implemented by local engineers to international engineering standards, is expected to ease traffic congestion, and improve road safety.\n\n@KurdishFrontNews",
+      "text_sha256": "976c88cf8f00c1464d69dca497fd82ed6dbd10029f4393b2412a2ee76d1f6902",
+      "context": {
+        "grouped_id": null,
+        "reply_to_message_id": null,
+        "media_type": "MessageMediaDocument"
+      },
+      "expected": {
+        "post_kind": "news",
+        "events": [
+          {
+            "event_type": "infrastructure_opening",
+            "topic": "infrastructure",
+            "kind": "development",
+            "time_status": "current",
+            "assertion": "reported",
+            "evidence": "Prime Minister Masrour Barzani Opens Strategic Korre-Shaqlawa-Qandil Road and Two Tunnels.",
+            "places": [
+              {
+                "mention": "Korre-Shaqlawa-Qandil Road",
+                "role": "event_site",
+                "precision": "route",
+                "lookup_name": "Korre-Shaqlawa-Qandil Road",
+                "span": [
+                  47,
+                  73
+                ]
+              }
+            ],
+            "key": "224862:1",
+            "evidence_span": [
+              0,
+              90
+            ]
+          }
+        ],
+        "notes": "Named route can be unresolved. Do not select an arbitrary endpoint or infer tunnel positions.",
+        "review_required": false,
+        "links": []
+      }
+    },
+    {
+      "message_id": 224863,
+      "telegram_message_id": 33854,
+      "published_at": "2026-11-04 18:21:45+00",
+      "text": "\"Your decision today honors the blood of our martyrs and the will of the voters. This step represents the triumph of the will of the people of Kurdistan,\" Masrour Barzani said.\n\n@KurdishFrontNews",
+      "text_sha256": "afd496a30910ef138f0d70d382a9d3953b9e994d6ddd48434c76758f3f1240bf",
+      "context": {
+        "grouped_id": null,
+        "reply_to_message_id": 33851,
+        "media_type": null
+      },
+      "expected": {
+        "post_kind": "statement",
+        "events": [
+          {
+            "event_type": "public_statement",
+            "topic": "politics",
+            "kind": "statement",
+            "time_status": "current",
+            "assertion": "reported",
+            "evidence": "Your decision today honors the blood of our martyrs and the will of the voters.",
+            "places": [],
+            "key": "224863:1",
+            "evidence_span": [
+              1,
+              80
+            ]
+          }
+        ],
+        "notes": "Reaction; referenced decision is unspecified without linked context.",
+        "review_required": false,
+        "links": []
+      }
+    },
+    {
+      "message_id": 224864,
+      "telegram_message_id": 33853,
+      "published_at": "2026-11-04 18:20:32+00",
+      "text": "“If I'd have to do it again, I’d have to do it again… You can’t let Iran have a nuclear weapon,” US President Donald Trump told reporters in his first public appearance since the midterm elections, adding that there is “no choice.”\n\n@KurdishFrontNews",
+      "text_sha256": "e694cebc22d6c4769d6cc81fffc7de9cab42111187eb28df1c0951fa8d574041",
+      "context": {
+        "grouped_id": null,
+        "reply_to_message_id": null,
+        "media_type": null
+      },
+      "expected": {
+        "post_kind": "statement",
+        "events": [
+          {
+            "event_type": "public_statement",
+            "topic": "security",
+            "kind": "statement",
+            "time_status": "current",
+            "assertion": "reported",
+            "evidence": "You can’t let Iran have a nuclear weapon",
+            "places": [
+              {
+                "mention": "Iran",
+                "role": "subject_area",
+                "precision": "country",
+                "lookup_name": "Iran",
+                "span": [
+                  68,
+                  72
+                ]
+              }
+            ],
+            "key": "224864:1",
+            "evidence_span": [
+              54,
+              94
+            ]
+          }
+        ],
+        "notes": "Rhetoric about possible action, not a new strike or an observed nuclear capability.",
+        "review_required": false,
+        "links": []
+      }
+    },
+    {
+      "message_id": 224865,
+      "telegram_message_id": 33852,
+      "published_at": "2026-11-04 17:52:11+00",
+      "text": "🇺🇸 — US MIDTERM ELECTIONS: Democrats have flipped control of both chambers of Congress, according to projections following the November 3 elections.\n\nDemocrats have regained the House of Representatives and taken control of the Senate, dealing a major setback to President Donald Trump and the Republican Party.\n\nThe shift gives Democrats control of congressional committees, greater oversight powers and the ability to block parts of Trump's legislative agenda during the final two years of his presidency.\n\n@KurdishFrontReports",
+      "text_sha256": "fd17968ea43d85003e64aeaffe503d90b929843df65004fc8d017db50ca47739",
+      "context": {
+        "grouped_id": null,
+        "reply_to_message_id": null,
+        "media_type": null
+      },
+      "expected": {
+        "post_kind": "news",
+        "events": [
+          {
+            "event_type": "election_result",
+            "topic": "politics",
+            "kind": "development",
+            "time_status": "current",
+            "assertion": "reported",
+            "evidence": "Democrats have flipped control of both chambers of Congress, according to projections following the November 3 elections.",
+            "places": [
+              {
+                "mention": "US",
+                "role": "affected_area",
+                "precision": "country",
+                "lookup_name": "United States",
+                "span": [
+                  5,
+                  7
+                ]
+              }
+            ],
+            "key": "224865:1",
+            "evidence_span": [
+              27,
+              148
+            ]
+          }
+        ],
+        "notes": "Projected result; preserve projection qualification. Publication reports recent results, not old background.",
+        "review_required": false,
+        "links": []
+      }
+    },
+    {
+      "message_id": 224866,
+      "telegram_message_id": 33851,
+      "published_at": "2026-11-04 16:33:55+00",
+      "text": "KDP President masoud Barzani: \n\nThe activation of Kurdistan parliament is not against anyone or any party, and it will undoubtedly serve the higher interests of the Kurdish people and the political process.\n\n@KurdishFrontReports",
+      "text_sha256": "a01b4af6cf796372b4587f199ebf55afd03f8a0ae25605611350d8100352ff84",
+      "context": {
+        "grouped_id": null,
+        "reply_to_message_id": null,
+        "media_type": null
+      },
+      "expected": {
+        "post_kind": "statement",
+        "events": [
+          {
+            "event_type": "public_statement",
+            "topic": "politics",
+            "kind": "statement",
+            "time_status": "current",
+            "assertion": "reported",
+            "evidence": "The activation of Kurdistan parliament is not against anyone or any party",
+            "places": [],
+            "key": "224866:1",
+            "evidence_span": [
+              32,
+              105
+            ]
+          }
+        ],
+        "notes": "Reaction to institutional development; no explicit venue.",
+        "review_required": false,
+        "links": []
+      }
+    },
+    {
+      "message_id": 224867,
+      "telegram_message_id": 33850,
+      "published_at": "2026-11-04 13:34:58+00",
+      "text": "• The KDP welcomed the reactivation of the Kurdistan Parliament and the election of its presidency on Wednesday.\n\n• KDP spokesperson Mahmoud Mohammed said the move was a delayed but necessary step to protect the Kurdistan Region's constitutional institutions.\n\n• He accused the PUK leadership and the New Generation Movement of causing the parliament's two-year paralysis through political decisions.\n\n• Mahmoud Mohammed said the majority of lawmakers from different blocs completed the democratic process and ended a legal vacuum.\n\n• He alleged that threats were made against some lawmakers and their families to stop them from taking part.\n\n• He called on all parties to respect the democratic process and said reactivating parliament is not aimed against anyone.\n\n• He urged blocs that did not participate to reconsider and join the legislative process.\n\n@KurdishFrontNews",
+      "text_sha256": "f229a51e2d33604ae0ace01d65cff7c5f1380c8a5bcc2b6be8b95e19b30ef240",
+      "context": {
+        "grouped_id": null,
+        "reply_to_message_id": null,
+        "media_type": null
+      },
+      "expected": {
+        "post_kind": "mixed",
+        "events": [
+          {
+            "event_type": "public_statement",
+            "topic": "politics",
+            "kind": "statement",
+            "time_status": "current",
+            "assertion": "reported",
+            "evidence": "The KDP welcomed the reactivation of the Kurdistan Parliament and the election of its presidency on Wednesday.",
+            "places": [],
+            "key": "224867:1",
+            "evidence_span": [
+              2,
+              112
+            ]
+          }
+        ],
+        "notes": "Primary new item is reaction. Reopening and election belong to the existing story; threats lack place/time detail.",
+        "review_required": true,
+        "links": [
+          {
+            "target_id": 224875,
+            "relation": "reaction",
+            "certainty": "provisional"
+          }
+        ]
+      }
+    },
+    {
+      "message_id": 224868,
+      "telegram_message_id": 33849,
+      "published_at": "2026-11-04 13:13:21+00",
+      "text": "Update: The total number of parliament members from the New Generation Movement who left NGM and participated as independent members in today's parliament session is 3:\n\nShivan Baroshki\nDarius Ali\nKhalid Mohammed\n\n@KurdishFrontNews",
+      "text_sha256": "545ff1763b90cdd9c8e125ae271983724fbb225a26baa58d423b75b105cc1564",
+      "context": {
+        "grouped_id": null,
+        "reply_to_message_id": null,
+        "media_type": "MessageMediaPhoto"
+      },
+      "expected": {
+        "post_kind": "news",
+        "events": [
+          {
+            "event_type": "party_departure",
+            "topic": "politics",
+            "kind": "development",
+            "time_status": "current",
+            "assertion": "reported",
+            "evidence": "The total number of parliament members from the New Generation Movement who left NGM and participated as independent members in today's parliament session is 3",
+            "places": [],
+            "key": "224868:1",
+            "evidence_span": [
+              8,
+              167
+            ]
+          }
+        ],
+        "notes": "Aggregate update; reconcile names with individual posts before merging.",
+        "review_required": true,
+        "links": []
+      }
+    },
+    {
+      "message_id": 224869,
+      "telegram_message_id": 33848,
+      "published_at": "2026-11-04 10:57:59+00",
+      "text": "Note to our readers:\n\nActivating the parliament without the parties that attended the session does not mean those that were absent will lose their seats, nor does it mean that the parties will not participate in the government. However, it is a possibility, that those who refused to attend the parliament may decide to withdraw from the parliament and government.\n\nIt is also possible that the KDP taking the three heads of the parliament will face great opposition from other parties, as holders of those seats in the previous term used those positions as bargaining tools. \n\n@KurdishFrontNews",
+      "text_sha256": "9c0ef4d21f7ced09cf988b5fb720012cd4b5eb946c784e4165b60851b97ad286",
+      "context": {
+        "grouped_id": null,
+        "reply_to_message_id": null,
+        "media_type": null
+      },
+      "expected": {
+        "post_kind": "analysis",
+        "events": [],
+        "notes": "Editorial explanation and conditional political consequences; no newly reported concrete action.",
+        "review_required": false,
+        "links": []
+      }
+    },
+    {
+      "message_id": 224870,
+      "telegram_message_id": 33847,
+      "published_at": "2026-11-04 10:40:16+00",
+      "text": "Two different polls were created to compare the views of Kurdistan Region locals and diaspora Kurds.",
+      "text_sha256": "3f5cf51911195ae7dda353a377e6b77b713f00d6683e3e9c10ec219f3a241fb1",
+      "context": {
+        "grouped_id": null,
+        "reply_to_message_id": null,
+        "media_type": null
+      },
+      "expected": {
+        "post_kind": "channel",
+        "events": [],
+        "notes": "Channel poll announcement, not an election or geographic incident.",
+        "review_required": false,
+        "links": []
+      }
+    },
+    {
+      "message_id": 224871,
+      "telegram_message_id": 33846,
+      "published_at": "2026-11-04 10:39:17+00",
+      "text": "Poll is not limited to Kurdistan Region.",
+      "text_sha256": "02f51399026ca3315f2f1bf085e39672ae96770ed3d0b6b364e1808d8b4e3970",
+      "context": {
+        "grouped_id": null,
+        "reply_to_message_id": null,
+        "media_type": "MessageMediaPoll"
+      },
+      "expected": {
+        "post_kind": "channel",
+        "events": [],
+        "notes": "Poll participation instructions; Kurdistan mention is audience scope.",
+        "review_required": false,
+        "links": []
+      }
+    },
+    {
+      "message_id": 224872,
+      "telegram_message_id": 33845,
+      "published_at": "2026-11-04 10:38:11+00",
+      "text": "Poll is limited to Kurdistan Region citizens.",
+      "text_sha256": "c6f438281efc8f64cd5cf1661f9b29a57dfda6bae1174e336f8ef710a162831c",
+      "context": {
+        "grouped_id": null,
+        "reply_to_message_id": null,
+        "media_type": "MessageMediaPoll"
+      },
+      "expected": {
+        "post_kind": "channel",
+        "events": [],
+        "notes": "Poll participation instructions, not an event in Kurdistan.",
+        "review_required": false,
+        "links": []
+      }
+    },
+    {
+      "message_id": 224873,
+      "telegram_message_id": 33844,
+      "published_at": "2026-11-04 10:03:11+00",
+      "text": "",
+      "text_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "context": {
+        "grouped_id": 14350292726393426,
+        "reply_to_message_id": null,
+        "media_type": "MessageMediaPhoto"
+      },
+      "expected": {
+        "post_kind": "media",
+        "events": [],
+        "notes": "Empty album photo; grouped_id matches 224874. Neither creates an event by itself.",
+        "review_required": false,
+        "links": []
+      }
+    },
+    {
+      "message_id": 224874,
+      "telegram_message_id": 33843,
+      "published_at": "2026-11-04 10:03:11+00",
+      "text": "",
+      "text_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "context": {
+        "grouped_id": 14350292726393426,
+        "reply_to_message_id": null,
+        "media_type": "MessageMediaPhoto"
+      },
+      "expected": {
+        "post_kind": "media",
+        "events": [],
+        "notes": "Empty album photo; check matching caption by grouped_id.",
+        "review_required": false,
+        "links": []
+      }
+    },
+    {
+      "message_id": 224875,
+      "telegram_message_id": 33842,
+      "published_at": "2026-11-04 10:03:10+00",
+      "text": "• The Kurdistan Region's parliament elected its presidency with 52 lawmakers present.\n\n• Vala Fardi of the KDP is the new Speaker, KDP-aligned Rami Nouri from the Christian component is Deputy Speaker, and KDP-aligned Mona Qahwachi from the Turkmen component is Parliament Secretary.\n\n• This ends more than two years of deadlock and lets the sixth parliamentary term finally move past its unfinished inaugural proceedings.\n\nSource: K24\n\n@KurdishFrontNews",
+      "text_sha256": "5931ec5c38bbc37c412a47d86ef63db040ed2e5ab4ae69ffc935c6fc83cec631",
+      "context": {
+        "grouped_id": 14350292726393426,
+        "reply_to_message_id": null,
+        "media_type": "MessageMediaPhoto"
+      },
+      "expected": {
+        "post_kind": "news",
+        "events": [
+          {
+            "event_type": "institutional_election",
+            "topic": "politics",
+            "kind": "development",
+            "time_status": "current",
+            "assertion": "reported",
+            "evidence": "The Kurdistan Region's parliament elected its presidency with 52 lawmakers present.",
+            "places": [],
+            "key": "224875:1",
+            "evidence_span": [
+              2,
+              85
+            ]
+          }
+        ],
+        "notes": "One election with several offices/outcomes, not three physical incidents.",
+        "review_required": false,
+        "links": [
+          {
+            "target_id": 224876,
+            "relation": "duplicate",
+            "certainty": "high"
+          }
+        ]
+      }
+    },
+    {
+      "message_id": 224876,
+      "telegram_message_id": 33841,
+      "published_at": "2026-11-04 09:55:58+00",
+      "text": "• The Kurdistan Region's parliament elected its presidency with 52 lawmakers present.\n\n• Vala Fardi of the KDP is the new Speaker, KDP-aligned Rami Nouri from the Christian component is Deputy Speaker, and KDP-aligned Mona Qahwachi from the Turkmen component is Parliament Secretary.\n\n• This ends more than two years of deadlock and lets the sixth parliamentary term finally move past its unfinished inaugural proceedings.\n\n@KurdishFrontNews",
+      "text_sha256": "32c827deaba3de60699a73ddc7715e2a02799a6db1b79d69c6a9faa93cf25405",
+      "context": {
+        "grouped_id": null,
+        "reply_to_message_id": null,
+        "media_type": null
+      },
+      "expected": {
+        "post_kind": "news",
+        "events": [
+          {
+            "event_type": "institutional_election",
+            "topic": "politics",
+            "kind": "development",
+            "time_status": "current",
+            "assertion": "reported",
+            "evidence": "The Kurdistan Region's parliament elected its presidency with 52 lawmakers present.",
+            "places": [],
+            "key": "224876:1",
+            "evidence_span": [
+              2,
+              85
+            ]
+          }
+        ],
+        "notes": "Same result as 224875; preserve both reports.",
+        "review_required": false,
+        "links": []
+      }
+    },
+    {
+      "message_id": 224877,
+      "telegram_message_id": 33840,
+      "published_at": "2026-11-04 09:12:25+00",
+      "text": "",
+      "text_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "context": {
+        "grouped_id": 14350268357692770,
+        "reply_to_message_id": null,
+        "media_type": "MessageMediaPhoto"
+      },
+      "expected": {
+        "post_kind": "media",
+        "events": [],
+        "notes": "Empty album photo; caption may be in another album item.",
+        "review_required": false,
+        "links": []
+      }
+    },
+    {
+      "message_id": 224878,
+      "telegram_message_id": 33839,
+      "published_at": "2026-11-04 09:12:24+00",
+      "text": "🇺🇸📉 — United States stock futures fall after Democrats win control of both the US House and Senate.\n➖➖➖➖➖➖\n💧 Rainbet.com the #1 Non-KYC Crypto Casino & Sportsbook @rainbetcom\n➖➖➖➖➖➖\n@BellumActaNews",
+      "text_sha256": "7113864c044e219ef644b7577ab53872f1bfb9f8d9535e809d4efd11057601dd",
+      "context": {
+        "grouped_id": 14350268357692770,
+        "reply_to_message_id": null,
+        "media_type": "MessageMediaPhoto"
+      },
+      "expected": {
+        "post_kind": "mixed",
+        "events": [
+          {
+            "event_type": "market_movement",
+            "topic": "economy",
+            "kind": "development",
+            "time_status": "current",
+            "assertion": "reported",
+            "evidence": "United States stock futures fall after Democrats win control of both the US House and Senate.",
+            "places": [
+              {
+                "mention": "United States",
+                "role": "affected_area",
+                "precision": "country",
+                "lookup_name": "United States",
+                "span": [
+                  6,
+                  19
+                ]
+              }
+            ],
+            "key": "224878:1",
+            "evidence_span": [
+              6,
+              99
+            ]
+          }
+        ],
+        "notes": "Keep market report; casino promotion and handle are boilerplate. Election result is linked context.",
+        "review_required": false,
+        "links": []
+      }
+    },
+    {
+      "message_id": 224879,
+      "telegram_message_id": 33838,
+      "published_at": "2026-11-04 09:05:29+00",
+      "text": "Sara Mohsin and Sazgar Faiq have been expelled from the Halwest Movement for participating in a Kurdistan Parliament session. They are now independent.\n\n@KurdishFrontNews",
+      "text_sha256": "2f03bbd5d1b81f0217d1960016a698270fab1ba1b45af4b03c78ed0e1998b01c",
+      "context": {
+        "grouped_id": null,
+        "reply_to_message_id": null,
+        "media_type": "MessageMediaPhoto"
+      },
+      "expected": {
+        "post_kind": "news",
+        "events": [
+          {
+            "event_type": "party_expulsion",
+            "topic": "politics",
+            "kind": "development",
+            "time_status": "current",
+            "assertion": "reported",
+            "evidence": "Sara Mohsin and Sazgar Faiq have been expelled from the Halwest Movement for participating in a Kurdistan Parliament session.",
+            "places": [],
+            "key": "224879:1",
+            "evidence_span": [
+              0,
+              125
+            ]
+          }
+        ],
+        "notes": "Party action, no explicit physical site; not interchangeable with voluntary departure.",
+        "review_required": false,
+        "links": []
+      }
+    },
+    {
+      "message_id": 224880,
+      "telegram_message_id": 33837,
+      "published_at": "2026-11-04 08:57:46+00",
+      "text": "The three members of parliament who have departed from the PUK ranks and subsequently joined the parliament as independents are as follows:\n\nHardi Salah\nMohamad Faysal \nNishtiman Biradosti \n\n@KurdishFrontNews",
+      "text_sha256": "0982cbebc787a7c0dee678e0863f56f516171b82d024e832b2450e0173d9201e",
+      "context": {
+        "grouped_id": null,
+        "reply_to_message_id": 33828,
+        "media_type": "MessageMediaPhoto"
+      },
+      "expected": {
+        "post_kind": "news",
+        "events": [
+          {
+            "event_type": "party_departure",
+            "topic": "politics",
+            "kind": "development",
+            "time_status": "current",
+            "assertion": "reported",
+            "evidence": "The three members of parliament who have departed from the PUK ranks and subsequently joined the parliament as independents",
+            "places": [],
+            "key": "224880:1",
+            "evidence_span": [
+              0,
+              123
+            ]
+          }
+        ],
+        "notes": "Aggregate update links to named departures; name spelling needs reconciliation.",
+        "review_required": true,
+        "links": []
+      }
+    },
+    {
+      "message_id": 224881,
+      "telegram_message_id": 33836,
+      "published_at": "2026-11-04 08:50:00+00",
+      "text": "Social media live streamers in the Kurdistan Region capital of Erbil have 15 days to register with the province’s police directorate and sign pledges promising to refrain from posting inappropriate content.\n\n@KurdishFrontNews",
+      "text_sha256": "21e45e16bee873d2222088416bcde0003006df2aaaa8e235bddca7bcb32910db",
+      "context": {
+        "grouped_id": null,
+        "reply_to_message_id": null,
+        "media_type": null
+      },
+      "expected": {
+        "post_kind": "news",
+        "events": [
+          {
+            "event_type": "registration_requirement",
+            "topic": "politics",
+            "kind": "development",
+            "time_status": "current",
+            "assertion": "reported",
+            "evidence": "Social media live streamers in the Kurdistan Region capital of Erbil have 15 days to register with the province’s police directorate",
+            "places": [
+              {
+                "mention": "Erbil",
+                "role": "affected_area",
+                "precision": "city",
+                "lookup_name": "Erbil",
+                "span": [
+                  63,
+                  68
+                ]
+              }
+            ],
+            "key": "224881:1",
+            "evidence_span": [
+              0,
+              132
+            ]
+          }
+        ],
+        "notes": "City-level requirement and relative deadline; no specific police-building location.",
+        "review_required": false,
+        "links": []
+      }
+    },
+    {
+      "message_id": 224882,
+      "telegram_message_id": 33835,
+      "published_at": "2026-11-04 08:49:25+00",
+      "text": "Yesterday, The Patriotic Union of Kurdistan (PUK) called on political parties to refrain from participating in what it described as an “illegal” parliamentary session, as the ruling Kurdistan Democratic Party (KDP) staged a surprise push to reactivate the legislature after two years of deadlock.\n\n@KurdishFrontNews",
+      "text_sha256": "d9967aaf7d8e44c2dda08fcc03cd411f5ebc1f4f4ea0637ed2efedf42891ba72",
+      "context": {
+        "grouped_id": null,
+        "reply_to_message_id": null,
+        "media_type": null
+      },
+      "expected": {
+        "post_kind": "news",
+        "events": [
+          {
+            "event_type": "boycott_call",
+            "topic": "politics",
+            "kind": "statement",
+            "time_status": "current",
+            "assertion": "reported",
+            "evidence": "The Patriotic Union of Kurdistan (PUK) called on political parties to refrain from participating",
+            "places": [],
+            "key": "224882:1",
+            "evidence_span": [
+              11,
+              107
+            ]
+          }
+        ],
+        "notes": "Yesterday relative to publication; a recent statement, not historical background. Illegal is the party characterization.",
+        "review_required": false,
+        "links": []
+      }
+    },
+    {
+      "message_id": 224883,
+      "telegram_message_id": 33834,
+      "published_at": "2026-11-04 08:48:41+00",
+      "text": "Rudaw:\n\nIran launched fresh attacks on the Kurdistan Region early Wednesday, targeting a Komala headquarters in northeast Erbil with two explosive drones and striking a house in Halabja province, causing property damage but no casualties.\n\n@KurdishFrontNews",
+      "text_sha256": "e1b385f8b60eb6329fbe8cd29adb8f95435d9057cf44846163f2cd7eb7987a67",
+      "context": {
+        "grouped_id": null,
+        "reply_to_message_id": 33823,
+        "media_type": null
+      },
+      "expected": {
+        "post_kind": "news",
+        "events": [
+          {
+            "event_type": "attack",
+            "topic": "security",
+            "kind": "incident",
+            "time_status": "current",
+            "assertion": "reported",
+            "evidence": "targeting a Komala headquarters in northeast Erbil with two explosive drones",
+            "places": [
+              {
+                "mention": "northeast Erbil",
+                "role": "event_site",
+                "precision": "approximate",
+                "lookup_name": "northeast Erbil",
+                "span": [
+                  112,
+                  127
+                ]
+              }
+            ],
+            "key": "224883:1",
+            "evidence_span": [
+              77,
+              153
+            ]
+          },
+          {
+            "event_type": "attack",
+            "topic": "security",
+            "kind": "incident",
+            "time_status": "current",
+            "assertion": "reported",
+            "evidence": "striking a house in Halabja province, causing property damage but no casualties.",
+            "places": [
+              {
+                "mention": "Halabja province",
+                "role": "event_site",
+                "precision": "administrative_area",
+                "lookup_name": "Halabja",
+                "span": [
+                  178,
+                  194
+                ]
+              }
+            ],
+            "key": "224883:2",
+            "evidence_span": [
+              158,
+              238
+            ]
+          }
+        ],
+        "notes": "Two attacks. No third marker for Kurdistan parent region. House attack may match Tallu report.",
+        "review_required": true,
+        "links": [
+          {
+            "target_id": 224894,
+            "relation": "possible_same_event",
+            "certainty": "provisional"
+          }
+        ]
+      }
+    },
+    {
+      "message_id": 224884,
+      "telegram_message_id": 33833,
+      "published_at": "2026-11-04 08:47:37+00",
+      "text": "Pro-Iran Kataib Hezbollah militia accused Iraqi Prime Minister Ali al-Zaidi’s government of undermining the country’s sovereignty, alleging corruption in discounted oil sales to the United Arab Emirates, violations of Iraqi airspace by foreign aircraft, and participation in an economic blockade against Iran.\n\n@KurdishFrontNews",
+      "text_sha256": "ff2b2b6219548e4da816651dd663241366db47a1b288716a9496141125738b67",
+      "context": {
+        "grouped_id": null,
+        "reply_to_message_id": null,
+        "media_type": null
+      },
+      "expected": {
+        "post_kind": "statement",
+        "events": [
+          {
+            "event_type": "public_accusation",
+            "topic": "politics",
+            "kind": "statement",
+            "time_status": "current",
+            "assertion": "reported",
+            "evidence": "Pro-Iran Kataib Hezbollah militia accused Iraqi Prime Minister Ali al-Zaidi’s government of undermining the country’s sovereignty",
+            "places": [],
+            "key": "224884:1",
+            "evidence_span": [
+              0,
+              129
+            ]
+          }
+        ],
+        "notes": "Attribute allegations; do not emit confirmed corruption, air incursions or blockade incidents from this speech alone.",
+        "review_required": true,
+        "links": []
+      }
+    },
+    {
+      "message_id": 224885,
+      "telegram_message_id": 33832,
+      "published_at": "2026-11-04 08:46:36+00",
+      "text": "The election of the parliament's presidency is on the agenda. This position was held by Rewaz Fayiq from the PUK during the last term.\n\n@KurdishFrontNews",
+      "text_sha256": "ebb9c166fc59ec9a649f7bc9c3372656373dfdc97504a2ef92c132b2eed88b67",
+      "context": {
+        "grouped_id": null,
+        "reply_to_message_id": null,
+        "media_type": null
+      },
+      "expected": {
+        "post_kind": "news",
+        "events": [
+          {
+            "event_type": "institutional_election",
+            "topic": "politics",
+            "kind": "development",
+            "time_status": "planned",
+            "assertion": "reported",
+            "evidence": "The election of the parliament's presidency is on the agenda.",
+            "places": [],
+            "key": "224885:1",
+            "evidence_span": [
+              0,
+              61
+            ]
+          }
+        ],
+        "notes": "Agenda item as of publication; previous officeholder is background.",
+        "review_required": false,
+        "links": [
+          {
+            "target_id": 224875,
+            "relation": "precedes",
+            "certainty": "provisional"
+          }
+        ]
+      }
+    },
+    {
+      "message_id": 224886,
+      "telegram_message_id": 33831,
+      "published_at": "2026-11-04 08:43:45+00",
+      "text": "Kurdistan Parliament reconvenes after a two-year suspension as lawmakers attend Wednesday's session, meeting the legal quorum needed to resume proceedings. \n\n@KurdishFrontNews",
+      "text_sha256": "59a4fc70a13623042c1405799ffcd6283230a97d2cfa5af4601795516431e1fd",
+      "context": {
+        "grouped_id": null,
+        "reply_to_message_id": null,
+        "media_type": null
+      },
+      "expected": {
+        "post_kind": "news",
+        "events": [
+          {
+            "event_type": "institutional_session",
+            "topic": "politics",
+            "kind": "development",
+            "time_status": "current",
+            "assertion": "reported",
+            "evidence": "Kurdistan Parliament reconvenes after a two-year suspension as lawmakers attend Wednesday's session",
+            "places": [],
+            "key": "224886:1",
+            "evidence_span": [
+              0,
+              99
+            ]
+          }
+        ],
+        "notes": "Reopening/session is a concrete development; no explicit building position.",
+        "review_required": false,
+        "links": []
+      }
+    },
+    {
+      "message_id": 224887,
+      "telegram_message_id": 33830,
+      "published_at": "2026-11-04 08:36:01+00",
+      "text": "A legal quorum under parliamentary bylaws requires 50% + 1 of all MPs (at least 51 lawmakers present) to activate the Parliament and form the next Kurdistan Region government.\n\nIt is expected that 54 parliament members will attend the session to form a government without the participation of PUK and the New Generation Movement.\n\n@KurdishFrontNews",
+      "text_sha256": "321771651658ea09b18e4c183e23aea2fe3536656dd1aa2851417b423b36e4ec",
+      "context": {
+        "grouped_id": null,
+        "reply_to_message_id": null,
+        "media_type": null
+      },
+      "expected": {
+        "post_kind": "mixed",
+        "events": [
+          {
+            "event_type": "institutional_session",
+            "topic": "politics",
+            "kind": "development",
+            "time_status": "planned",
+            "assertion": "reported",
+            "evidence": "It is expected that 54 parliament members will attend the session",
+            "places": [],
+            "key": "224887:1",
+            "evidence_span": [
+              177,
+              242
+            ]
+          }
+        ],
+        "notes": "Expected attendance plus procedural background; do not turn expected count into an observed quorum.",
+        "review_required": false,
+        "links": []
+      }
+    },
+    {
+      "message_id": 224888,
+      "telegram_message_id": 33829,
+      "published_at": "2026-11-04 08:29:56+00",
+      "text": "The two parliament members affiliated with the People's Front (Baray Gal), led by Lahur Talabani, attended the parliament session.\n\n@KurdishFrontNews",
+      "text_sha256": "d46a8395de3812121d386aab0f5f2c6a0f4e09bddf3df8fa8cf3b9a27bac96d3",
+      "context": {
+        "grouped_id": null,
+        "reply_to_message_id": null,
+        "media_type": null
+      },
+      "expected": {
+        "post_kind": "news",
+        "events": [
+          {
+            "event_type": "institutional_participation",
+            "topic": "politics",
+            "kind": "development",
+            "time_status": "current",
+            "assertion": "reported",
+            "evidence": "The two parliament members affiliated with the People's Front (Baray Gal), led by Lahur Talabani, attended the parliament session.",
+            "places": [],
+            "key": "224888:1",
+            "evidence_span": [
+              0,
+              130
+            ]
+          }
+        ],
+        "notes": "Attendance update within session story; no separate physical incident.",
+        "review_required": false,
+        "links": []
+      }
+    },
+    {
+      "message_id": 224889,
+      "telegram_message_id": 33828,
+      "published_at": "2026-11-04 08:23:05+00",
+      "text": "Parliament Member Mohammed Faysal Bradosti has left the PUK and is now attending the Kurdistan Region parliament session as an independent member. \n\n@KurdishFrontNews",
+      "text_sha256": "b865367e7f3ec96209931d08e96c3d18358d520314d3eeb4cab60d8ed0f48145",
+      "context": {
+        "grouped_id": null,
+        "reply_to_message_id": null,
+        "media_type": "MessageMediaDocument"
+      },
+      "expected": {
+        "post_kind": "news",
+        "events": [
+          {
+            "event_type": "party_departure",
+            "topic": "politics",
+            "kind": "development",
+            "time_status": "current",
+            "assertion": "reported",
+            "evidence": "Parliament Member Mohammed Faysal Bradosti has left the PUK and is now attending the Kurdistan Region parliament session as an independent member.",
+            "places": [],
+            "key": "224889:1",
+            "evidence_span": [
+              0,
+              146
+            ]
+          }
+        ],
+        "notes": "Departure and resulting participation are one development with multiple facts.",
+        "review_required": false,
+        "links": []
+      }
+    },
+    {
+      "message_id": 224890,
+      "telegram_message_id": 33827,
+      "published_at": "2026-11-04 08:16:19+00",
+      "text": "Parliament Member Hardi Salah has left the PUK and is now attending the Kurdistan Region parliament session as an independent member. \n\nHe emphasized that political parties must prioritize the interests of the people over party interests and condemned those who did not attend the session. \n\nFurthermore, he stated that leaving the parliament paralyzed poses a significant danger to Kurdistan.\n\n@KurdishFrontNews",
+      "text_sha256": "af64d7ed4d8571763183cdaf4a4053c6ce5e8d5bbdd22d8ebcf58e98305f318e",
+      "context": {
+        "grouped_id": null,
+        "reply_to_message_id": 33826,
+        "media_type": "MessageMediaDocument"
+      },
+      "expected": {
+        "post_kind": "mixed",
+        "events": [
+          {
+            "event_type": "party_departure",
+            "topic": "politics",
+            "kind": "development",
+            "time_status": "current",
+            "assertion": "reported",
+            "evidence": "Parliament Member Hardi Salah has left the PUK and is now attending the Kurdistan Region parliament session as an independent member.",
+            "places": [],
+            "key": "224890:1",
+            "evidence_span": [
+              0,
+              133
+            ]
+          }
+        ],
+        "notes": "Departure is primary event; accompanying remarks are context.",
+        "review_required": false,
+        "links": []
+      }
+    },
+    {
+      "message_id": 224891,
+      "telegram_message_id": 33826,
+      "published_at": "2026-11-04 08:11:08+00",
+      "text": "Parliament Member Shivan Saeed has left the ranks of the New Generation Movement and attended the Kurdistan Region parliament session as an independent member. \n\nHe stated that political parties must put the people's interests before party interests and condemned those that did not attend the session. \n\n@KurdishFrontNews",
+      "text_sha256": "3ac05e4bd84b2c770646d6c322ac6007db718688318d2b7eaa166faae483d705",
+      "context": {
+        "grouped_id": null,
+        "reply_to_message_id": 33824,
+        "media_type": "MessageMediaDocument"
+      },
+      "expected": {
+        "post_kind": "mixed",
+        "events": [
+          {
+            "event_type": "party_departure",
+            "topic": "politics",
+            "kind": "development",
+            "time_status": "current",
+            "assertion": "reported",
+            "evidence": "Parliament Member Shivan Saeed has left the ranks of the New Generation Movement and attended the Kurdistan Region parliament session as an independent member.",
+            "places": [],
+            "key": "224891:1",
+            "evidence_span": [
+              0,
+              159
+            ]
+          }
+        ],
+        "notes": "Concrete departure; reconcile identity before linking to aggregate list.",
+        "review_required": true,
+        "links": []
+      }
+    },
+    {
+      "message_id": 224892,
+      "telegram_message_id": 33825,
+      "published_at": "2026-11-04 07:57:40+00",
+      "text": "There is also speculation that if the KDP secures a quorum by drawing individual MPs away from rival factions, the PUK could move towards establishing a separate administration in Sulaimani and the areas of Erbil and Kirkuk under its control. \n\nThis would take the confrontation into far more dangerous territory and is one of the main reasons other factions have given for boycotting the session, as they do not want to contribute to a potential split of the Kurdistan Region.\n\n@KurdishFrontNews",
+      "text_sha256": "0108824e24b8bc0ff44120bff47d3c2497f02941afbac0617481b7f3a2687d0b",
+      "context": {
+        "grouped_id": null,
+        "reply_to_message_id": 33824,
+        "media_type": "MessageMediaPhoto"
+      },
+      "expected": {
+        "post_kind": "analysis",
+        "events": [],
+        "notes": "Conditional separate administration in named cities; no current split or physical incidents.",
+        "review_required": false,
+        "links": []
+      }
+    },
+    {
+      "message_id": 224893,
+      "telegram_message_id": 33824,
+      "published_at": "2026-11-04 07:56:04+00",
+      "text": "Most factions in the Kurdistan Parliament have did not attend today's session. \n\nThe PUK, New Generation, Kurdistan Islamic Union, Halwest, Justice Group and Gorran did not attend, collectively holding around 53 seats.\n\nThe KDP argues that the deadlock with the PUK shows no prospect of being resolved and that there is no justification for keeping parliament paralysed.\n\nThe more pressing issue for the KDP, however, is a case before the Federal Supreme Court that seeks to formally recognise the KRG cabinet as a caretaker government and restrict its authority. \n\nThe complaint has a strong legal basis and would be difficult for the court to dismiss outright, but the repeated postponements have given the parties room to negotiate a new cabinet. \n\nHaving failed to break the deadlock with the PUK, the KDP is now racing to reactivate parliament before the court’s December hearing.\n\nThe PUK argues that the KDP is trying to present it with a fait accompli by reactivating parliament unilaterally and eventually forming a government without it. \n\nMost other factions have refused to attend because they do not want to be drawn into the KDP-PUK power struggle.\n\n@KurdishFrontNews",
+      "text_sha256": "e107f59bce7f2c6377261da505b6f6af246e705977bd778bc5ebabfb0847b563",
+      "context": {
+        "grouped_id": null,
+        "reply_to_message_id": null,
+        "media_type": null
+      },
+      "expected": {
+        "post_kind": "mixed",
+        "events": [
+          {
+            "event_type": "institutional_boycott",
+            "topic": "politics",
+            "kind": "development",
+            "time_status": "current",
+            "assertion": "reported",
+            "evidence": "Most factions in the Kurdistan Parliament have did not attend today's session.",
+            "places": [],
+            "key": "224893:1",
+            "evidence_span": [
+              0,
+              78
+            ]
+          }
+        ],
+        "notes": "Observed boycott is the event; legal argument and motives are analysis. December hearing is background scheduling.",
+        "review_required": true,
+        "links": []
+      }
+    },
+    {
+      "message_id": 224894,
+      "telegram_message_id": 33823,
+      "published_at": "2026-11-04 07:49:40+00",
+      "text": "An airstrike targeted a house in the town of Tallu, in the province of Halabja, at 2:00 AM on Wednesday, causing significant material damage to the house, but no casualties.\n\n@KurdishFrontNews",
+      "text_sha256": "efb8e6cbefedad4321a11879d5d2a7cd44b9a9b99d7c374978bbb07242865a14",
+      "context": {
+        "grouped_id": null,
+        "reply_to_message_id": null,
+        "media_type": null
+      },
+      "expected": {
+        "post_kind": "news",
+        "events": [
+          {
+            "event_type": "attack",
+            "topic": "security",
+            "kind": "incident",
+            "time_status": "current",
+            "assertion": "reported",
+            "evidence": "An airstrike targeted a house in the town of Tallu, in the province of Halabja, at 2:00 AM on Wednesday",
+            "places": [
+              {
+                "mention": "Tallu",
+                "role": "event_site",
+                "precision": "city",
+                "lookup_name": "Tallu",
+                "span": [
+                  45,
+                  50
+                ]
+              },
+              {
+                "mention": "Halabja",
+                "role": "parent_context",
+                "precision": "administrative_area",
+                "lookup_name": "Halabja",
+                "span": [
+                  71,
+                  78
+                ]
+              }
+            ],
+            "key": "224894:1",
+            "evidence_span": [
+              0,
+              103
+            ]
+          }
+        ],
+        "notes": "Town-level fallback allowed; not exact house coordinates. Wednesday 02:00 has no explicit timezone.",
+        "review_required": false,
+        "links": []
+      }
+    },
+    {
+      "message_id": 224895,
+      "telegram_message_id": 33822,
+      "published_at": "2026-11-04 07:34:44+00",
+      "text": "The Jerusalem Post:\n\n• Rick Francona is a retired US Air Force intelligence officer who worked at the NSA, CIA, and DIA and later was a military analyst for NBC and CNN.\n\n• He says the Iraqi Kurds are the only Kurds with any hope of keeping their autonomy, and that nothing good can happen in the region while the IRGC runs Iran.\n\n• Francona sees no coherent long-term strategy beyond covert support for the Iranian Kurdish groups, and he warns of a sad history of leaving the Kurds on their own.\n\n• The KRG's existence is written into the Iraqi constitution, which gives it a legal framework other Kurdish areas lack; the Kurdish-led region in eastern Syria collapsed in January 2026, the SDF was disbanded, and in Turkey a successful PKK disarmament would mean assimilation with no autonomy.\n\n@KurdishFrontNews",
+      "text_sha256": "6f2d56cb3530e6e965623bc11f3c91a9d29a9f7bea9ebdb3d247bf82aa0daa08",
+      "context": {
+        "grouped_id": null,
+        "reply_to_message_id": null,
+        "media_type": "MessageMediaPhoto"
+      },
+      "expected": {
+        "post_kind": "analysis",
+        "events": [],
+        "notes": "Interview analysis with historical claims and conditional outcomes; no new physical incident.",
+        "review_required": false,
+        "links": []
+      }
+    },
+    {
+      "message_id": 224896,
+      "telegram_message_id": 33821,
+      "published_at": "2026-11-04 04:11:14+00",
+      "text": "Israel shared intelligence alleging that Iran is considering using chemical weapons, according to the New York Times.\n\n@KurdishFrontNews",
+      "text_sha256": "47c7c7880706f2ba04e68d86dfc80cc857488c528ba01993e51110d29926d5f4",
+      "context": {
+        "grouped_id": null,
+        "reply_to_message_id": null,
+        "media_type": null
+      },
+      "expected": {
+        "post_kind": "news",
+        "events": [
+          {
+            "event_type": "intelligence_warning",
+            "topic": "security",
+            "kind": "development",
+            "time_status": "current",
+            "assertion": "reported",
+            "evidence": "Israel shared intelligence alleging that Iran is considering using chemical weapons",
+            "places": [],
+            "key": "224896:1",
+            "evidence_span": [
+              0,
+              83
+            ]
+          }
+        ],
+        "notes": "Intelligence sharing is reported; chemical use is an allegation about possible future action, not a chemical attack.",
+        "review_required": false,
+        "links": []
+      }
+    },
+    {
+      "message_id": 224897,
+      "telegram_message_id": 33820,
+      "published_at": "2026-11-03 17:58:02+00",
+      "text": "",
+      "text_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "context": {
+        "grouped_id": 14349829453445738,
+        "reply_to_message_id": null,
+        "media_type": "MessageMediaPhoto"
+      },
+      "expected": {
+        "post_kind": "media",
+        "events": [],
+        "notes": "Empty photo album item; inspect caption association.",
+        "review_required": false,
+        "links": []
+      }
+    },
+    {
+      "message_id": 224898,
+      "telegram_message_id": 33819,
+      "published_at": "2026-11-03 17:58:01+00",
+      "text": "Erbil Municipality planted nearly 60 evergreen bottlebrush trees with red flowers on the street in the bazaar.\n\n@KurdishFrontNews",
+      "text_sha256": "a1b65f5964f710f174ce928afef0d33157e1d9d701b138c26c375c31b35aa6ab",
+      "context": {
+        "grouped_id": 14349829453445738,
+        "reply_to_message_id": null,
+        "media_type": "MessageMediaPhoto"
+      },
+      "expected": {
+        "post_kind": "news",
+        "events": [
+          {
+            "event_type": "public_works",
+            "topic": "community",
+            "kind": "development",
+            "time_status": "current",
+            "assertion": "reported",
+            "evidence": "Erbil Municipality planted nearly 60 evergreen bottlebrush trees with red flowers on the street in the bazaar.",
+            "places": [
+              {
+                "mention": "Erbil",
+                "role": "affected_area",
+                "precision": "city",
+                "lookup_name": "Erbil",
+                "span": [
+                  0,
+                  5
+                ]
+              }
+            ],
+            "key": "224898:1",
+            "evidence_span": [
+              0,
+              110
+            ]
+          }
+        ],
+        "notes": "City scope is inferred from the explicitly named municipality, not an identified street. Review that fallback policy.",
+        "review_required": true,
+        "links": []
+      }
+    },
+    {
+      "message_id": 224899,
+      "telegram_message_id": 33818,
+      "published_at": "2026-11-03 17:54:31+00",
+      "text": "KRG Minister Aydin Maruf says efforts are underway to establish a Syriac school for Sulaimani's Christian community, while calling for greater support for Turkmen-language schools in Sulaimani and Kifri.\n\n@KurdishFrontNews",
+      "text_sha256": "3cd27687d606a79772d32262b4af8310255610cd5039e1bc3995c4b227076d0d",
+      "context": {
+        "grouped_id": null,
+        "reply_to_message_id": null,
+        "media_type": null
+      },
+      "expected": {
+        "post_kind": "mixed",
+        "events": [
+          {
+            "event_type": "education_project",
+            "topic": "education",
+            "kind": "development",
+            "time_status": "planned",
+            "assertion": "reported",
+            "evidence": "efforts are underway to establish a Syriac school for Sulaimani's Christian community",
+            "places": [
+              {
+                "mention": "Sulaimani",
+                "role": "affected_area",
+                "precision": "city",
+                "lookup_name": "Sulaymaniyah",
+                "span": [
+                  84,
+                  93
+                ]
+              }
+            ],
+            "key": "224899:1",
+            "evidence_span": [
+              30,
+              115
+            ]
+          },
+          {
+            "event_type": "public_statement",
+            "topic": "education",
+            "kind": "statement",
+            "time_status": "current",
+            "assertion": "reported",
+            "evidence": "calling for greater support for Turkmen-language schools in Sulaimani and Kifri.",
+            "places": [
+              {
+                "mention": "Sulaimani",
+                "role": "subject_area",
+                "precision": "city",
+                "lookup_name": "Sulaymaniyah",
+                "span": [
+                  84,
+                  93
+                ]
+              },
+              {
+                "mention": "Kifri",
+                "role": "subject_area",
+                "precision": "city",
+                "lookup_name": "Kifri",
+                "span": [
+                  197,
+                  202
+                ]
+              }
+            ],
+            "key": "224899:2",
+            "evidence_span": [
+              123,
+              203
+            ]
+          }
+        ],
+        "notes": "Proposed school is not open. Call for support does not establish a second new school.",
+        "review_required": false,
+        "links": []
+      }
+    },
+    {
+      "message_id": 224900,
+      "telegram_message_id": 33817,
+      "published_at": "2026-11-03 17:53:05+00",
+      "text": "Uzbekistan is going to open a trade center in Erbil, according to Gailan Haji Saeed, President of the Union of Chambers of Commerce and Industry of the Kurdistan Region.\n\n@KurdishFrontNews",
+      "text_sha256": "3e50290efade321e7dbdedc05f3250098d5c306075e6a0b38ed08cf16564e12e",
+      "context": {
+        "grouped_id": null,
+        "reply_to_message_id": null,
+        "media_type": null
+      },
+      "expected": {
+        "post_kind": "news",
+        "events": [
+          {
+            "event_type": "trade_center_opening",
+            "topic": "economy",
+            "kind": "development",
+            "time_status": "planned",
+            "assertion": "reported",
+            "evidence": "Uzbekistan is going to open a trade center in Erbil",
+            "places": [
+              {
+                "mention": "Erbil",
+                "role": "event_site",
+                "precision": "city",
+                "lookup_name": "Erbil",
+                "span": [
+                  46,
+                  51
+                ]
+              }
+            ],
+            "key": "224900:1",
+            "evidence_span": [
+              0,
+              51
+            ]
+          }
+        ],
+        "notes": "Planned city-level project; Uzbekistan is an actor, not the venue.",
+        "review_required": false,
+        "links": []
+      }
+    },
+    {
+      "message_id": 224901,
+      "telegram_message_id": 33816,
+      "published_at": "2026-11-03 07:58:22+00",
+      "text": "An explosion, possibly from an airstrike, was heard in the outskirts of Diyala province, east of Baghdad.\n\n@KurdishFrontReports",
+      "text_sha256": "3acd8db015e1dcb01a6a8e098da6d0b276541c0c26a22ea3c676afd350242551",
+      "context": {
+        "grouped_id": null,
+        "reply_to_message_id": null,
+        "media_type": null
+      },
+      "expected": {
+        "post_kind": "news",
+        "events": [
+          {
+            "event_type": "explosion",
+            "topic": "security",
+            "kind": "incident",
+            "time_status": "current",
+            "assertion": "reported",
+            "evidence": "An explosion, possibly from an airstrike, was heard in the outskirts of Diyala province, east of Baghdad.",
+            "places": [
+              {
+                "mention": "outskirts of Diyala province",
+                "role": "event_site",
+                "precision": "approximate",
+                "lookup_name": "outskirts of Diyala province",
+                "span": [
+                  59,
+                  87
+                ]
+              },
+              {
+                "mention": "Baghdad",
+                "role": "background",
+                "precision": "city",
+                "lookup_name": "Baghdad",
+                "span": [
+                  97,
+                  104
+                ]
+              }
+            ],
+            "key": "224901:1",
+            "evidence_span": [
+              0,
+              105
+            ]
+          }
+        ],
+        "notes": "Explosion is reported; airstrike cause is uncertain. Baghdad is a reference point, not a second site.",
+        "review_required": false,
+        "links": []
+      }
+    },
+    {
+      "message_id": 229326,
+      "telegram_message_id": 33894,
+      "published_at": "2026-11-07 11:19:10+00",
+      "text": "A \"political analyst\" claimed during an interview with PUK-affiliated Channel-8 that, according to the constitution, it is possible to divide the Kurdistan Region into two regional governments.\n\nHowever, is this true ?\n\nA province cannot secede from the Kurdistan Region because the 2005 Iraqi Constitution recognizes the Kurdistan Region as an already established, indivisible federal region (Article 117) and contains no legal mechanism for a governorate to break away from an existing region. \n\nArticle 119 only allows non-regional provinces (like Basra or Nineveh) to form new regions, leaving no constitutional route for internal regional secession.\n\nConsequently, any attempt by a province to split off from Kurdistan Region would be deemed unconstitutional by both Erbil and Baghdad's Federal Supreme Court.\n\n@KurdishFrontNews",
+      "text_sha256": "7c42558aa3ce7b588d1ff18eead7524ae69be190a4447e7161b4db470456711a",
+      "context": {
+        "grouped_id": null,
+        "reply_to_message_id": null,
+        "media_type": "MessageMediaDocument"
+      },
+      "expected": {
+        "post_kind": "analysis",
+        "events": [],
+        "notes": "Constitutional commentary and hypothetical secession; city mentions do not establish events. Legal claims are not verified here.",
+        "review_required": false,
+        "links": []
+      }
+    },
+    {
+      "message_id": 231990,
+      "telegram_message_id": 33895,
+      "published_at": "2026-11-07 14:25:20+00",
+      "text": "❌ 🇺🇸🇮🇷 U.S. Moves to Blockade Iran’s Land Routes and Caspian Sea\n\nU.S. Central Command (CENTCOM) has announced the formation of a 20-member task force, “Iron Gate,” to monitor and disrupt shipments passing through Iran’s land borders and the Caspian Sea.\n\nThe team will coordinate with U.S. government agencies to prevent the transfer of advanced weapons, dual-use technologies, and sanctioned materials through these routes.\n\nSource: CENTCOM\n\n@KurdishfrontReports",
+      "text_sha256": "349986c91cd4b5cf5d9d070034280bcbc4379bf876b2dffdaf9a5d4784ecf8fc",
+      "context": {
+        "grouped_id": null,
+        "reply_to_message_id": null,
+        "media_type": "MessageMediaPhoto"
+      },
+      "expected": {
+        "post_kind": "news",
+        "events": [
+          {
+            "event_type": "task_force_formation",
+            "topic": "security",
+            "kind": "development",
+            "time_status": "current",
+            "assertion": "reported",
+            "evidence": "U.S. Central Command (CENTCOM) has announced the formation of a 20-member task force, “Iron Gate,”",
+            "places": [
+              {
+                "mention": "Iran’s land borders",
+                "role": "affected_area",
+                "precision": "approximate",
+                "lookup_name": "Iran’s land borders",
+                "span": [
+                  214,
+                  233
+                ]
+              },
+              {
+                "mention": "Caspian Sea",
+                "role": "affected_area",
+                "precision": "natural_feature",
+                "lookup_name": "Caspian Sea",
+                "span": [
+                  53,
+                  64
+                ]
+              }
+            ],
+            "key": "231990:1",
+            "evidence_span": [
+              66,
+              164
+            ]
+          }
+        ],
+        "notes": "Formation is announced; operational interdictions are future aims. No confirmed blockade or exact border positions.",
+        "review_required": false,
+        "links": []
+      }
+    },
+    {
+      "message_id": 233012,
+      "telegram_message_id": 33896,
+      "published_at": "2026-11-07 15:36:50+00",
+      "text": "Co-leader of the DEM Party, Tuncer Bakirhan: \n\nWe call on the parties of the Kurdistan Region to stay away from tensions and disagreements and to preserve the unity and harmony within the Kurdish house. \n\nKurds have made great sacrifices due to discrimination and oppression, so everyone must act responsibly and not allow division and disagreement to re-emerge.\n\n@KurdishFrontNews",
+      "text_sha256": "6129f979ceeb77104eec6b5a0c27479f3667eb7680485101bc364c2f0a77c7d2",
+      "context": {
+        "grouped_id": null,
+        "reply_to_message_id": null,
+        "media_type": null
+      },
+      "expected": {
+        "post_kind": "statement",
+        "events": [
+          {
+            "event_type": "public_statement",
+            "topic": "politics",
+            "kind": "statement",
+            "time_status": "current",
+            "assertion": "reported",
+            "evidence": "We call on the parties of the Kurdistan Region to stay away from tensions and disagreements",
+            "places": [
+              {
+                "mention": "Kurdistan Region",
+                "role": "subject_area",
+                "precision": "administrative_area",
+                "lookup_name": "Kurdistan Region",
+                "span": [
+                  77,
+                  93
+                ]
+              }
+            ],
+            "key": "233012:1",
+            "evidence_span": [
+              47,
+              138
+            ]
+          }
+        ],
+        "notes": "Appeal for unity, no new physical incident.",
+        "review_required": false,
+        "links": []
+      }
+    },
+    {
+      "message_id": 233826,
+      "telegram_message_id": 33897,
+      "published_at": "2026-11-07 16:32:56+00",
+      "text": "Fox News:\n\nSenior American officials have identified November 9 as a potentially favorable date for military operations, as it will coincide with a new moon in the Middle East, resulting in little to no moonlight — conditions considered favorable for military operations.\n\n@KurdishFrontNews",
+      "text_sha256": "b6e12275c665628e70c549c15bf52d54e52adf3fe5bc34947d9ee587d69206a6",
+      "context": {
+        "grouped_id": null,
+        "reply_to_message_id": null,
+        "media_type": null
+      },
+      "expected": {
+        "post_kind": "news",
+        "events": [
+          {
+            "event_type": "military_forecast",
+            "topic": "security",
+            "kind": "statement",
+            "time_status": "current",
+            "assertion": "reported",
+            "evidence": "Senior American officials have identified November 9 as a potentially favorable date for military operations",
+            "places": [
+              {
+                "mention": "Middle East",
+                "role": "subject_area",
+                "precision": "region",
+                "lookup_name": "Middle East",
+                "span": [
+                  164,
+                  175
+                ]
+              }
+            ],
+            "key": "233826:1",
+            "evidence_span": [
+              11,
+              119
+            ]
+          }
+        ],
+        "notes": "Potential favorable date is not a scheduled attack. No target or confirmed operational order.",
+        "review_required": false,
+        "links": []
+      }
+    },
+    {
+      "message_id": 234876,
+      "telegram_message_id": 33898,
+      "published_at": "2026-11-07 17:42:03+00",
+      "text": "Thousands of Syrian  troops are set to deploy to Saudi Arabia and Yemen, with some already on the  ground, multiple Yemeni officials told AFP\n\nHundreds have already been deployed to both sides of the border, according to  three separate Yemeni military sources and a defence official.\n\nSyria will send around 3,000 troops to join the Saudi-led coalition's fight,  a source from the Presidential Leadership Council, Yemen's top governing body, told AFP.\n\n@KurdishFrontNews",
+      "text_sha256": "402a9632829c1cf198213cf1ccd5603f21fce7f0d97f9ae8740c7bf2f5785afa",
+      "context": {
+        "grouped_id": null,
+        "reply_to_message_id": null,
+        "media_type": null
+      },
+      "expected": {
+        "post_kind": "news",
+        "events": [
+          {
+            "event_type": "troop_deployment",
+            "topic": "security",
+            "kind": "development",
+            "time_status": "current",
+            "assertion": "reported",
+            "evidence": "Hundreds have already been deployed to both sides of the border",
+            "places": [
+              {
+                "mention": "Saudi Arabia",
+                "role": "destination",
+                "precision": "country",
+                "lookup_name": "Saudi Arabia",
+                "span": [
+                  49,
+                  61
+                ]
+              },
+              {
+                "mention": "Yemen",
+                "role": "destination",
+                "precision": "country",
+                "lookup_name": "Yemen",
+                "span": [
+                  66,
+                  71
+                ]
+              }
+            ],
+            "key": "234876:1",
+            "evidence_span": [
+              143,
+              206
+            ]
+          },
+          {
+            "event_type": "troop_deployment",
+            "topic": "security",
+            "kind": "development",
+            "time_status": "planned",
+            "assertion": "reported",
+            "evidence": "Syria will send around 3,000 troops to join the Saudi-led coalition",
+            "places": [
+              {
+                "mention": "Syria",
+                "role": "origin",
+                "precision": "country",
+                "lookup_name": "Syria",
+                "span": [
+                  13,
+                  18
+                ]
+              },
+              {
+                "mention": "Saudi Arabia",
+                "role": "destination",
+                "precision": "country",
+                "lookup_name": "Saudi Arabia",
+                "span": [
+                  49,
+                  61
+                ]
+              },
+              {
+                "mention": "Yemen",
+                "role": "destination",
+                "precision": "country",
+                "lookup_name": "Yemen",
+                "span": [
+                  66,
+                  71
+                ]
+              }
+            ],
+            "key": "234876:2",
+            "evidence_span": [
+              286,
+              353
+            ]
+          }
+        ],
+        "notes": "Keep already deployed troops separate from planned reinforcement; no exact border corridor or base inferred.",
+        "review_required": false,
+        "links": []
+      }
+    }
+  ]
+}

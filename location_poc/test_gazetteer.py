@@ -66,17 +66,23 @@ class GazetteerTests(unittest.TestCase):
                                      country, "", "01", "", "", "", "0", "", "", "", "2026-01-01"]) + "\n"
                 import_country(db, io.StringIO(line(1, "Example", "Alias", "IQ") +
                                               line(2, "Example", "", "SY") +
-                                              line(3, "Iraq", "", "IQ", "PCLI")))
+                                              line(3, "Iraq", "", "IQ", "PCLI") +
+                                              line(4, "King's Island", "", "IQ", "ISL")))
             geocoder = GeoNamesGeocoder(path)
             self.assertEqual(len(geocoder("Example")), 2)
             self.assertEqual(geocoder("Alias")[0]["geonames_id"], 1)
             self.assertEqual(len(geocoder("Example, Iraq")), 1)
+            for query in ("Iraq's Example", 'Iraq’s Example'):
+                self.assertEqual([c['geonames_id'] for c in geocoder(query)], [1])
+            self.assertEqual(geocoder("King's Island")[0]['geonames_id'], 4)
+            self.assertEqual(geocoder("Iraq's Unknown"), [])
             self.assertEqual(geocoder("Unknown"), [])
             with self.assertRaises(ValueError):
                 geocoder("Example, unsupported-context")
             geocoder.close()
             geocoder = GeoNamesGeocoder(path, "sy")
             self.assertEqual(geocoder("Example")[0]["country_code"], "SY")
+            self.assertEqual(geocoder("Iraq's Example"), [])
             geocoder.close()
 
     def test_diacritic_normalization(self):
