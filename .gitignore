@@ -36,3 +36,6 @@ __pycache__/
 .backend-data/
 supabase/.temp/
 supabase/.branches/
+
+# Keep project notes and setup guides local
+*.md
