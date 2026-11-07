@@ -1,6 +1,7 @@
 """Run with python -m location_poc; output is newline-delimited JSON."""
 import argparse
 import json
+import os
 import sqlite3
 import sys
 from pathlib import Path
@@ -19,7 +20,7 @@ def main():
     parser.add_argument("--country-codes", help="Restrict matches to ISO country codes, e.g. iq,sy,tr")
     parser.add_argument("--geocoder", choices=["nominatim", "photon", "geonames"], default="nominatim")
     parser.add_argument("--regional", action="store_true", help="Add sample-derived regional place vocabulary")
-    parser.add_argument("--gazetteer", default=".telegram-data/geonames.sqlite3")
+    parser.add_argument("--gazetteer", default=os.environ.get("GEONAMES_DATABASE", ".telegram-data/geonames.sqlite3"))
     parser.add_argument("--domain", help="Override the geocoding host")
     parser.add_argument("--skip-postal", action="store_true", help="Test NER/geocoding without native libpostal; address fields stay empty")
     parser.add_argument("--user-agent", help="Application identification with your contact email")

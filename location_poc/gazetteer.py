@@ -1,10 +1,15 @@
-"""Download country GeoNames dumps and resolve exact/alternate names offline."""
+"""Import an explicit worldwide production or country-subset test gazetteer."""
 import argparse
+from contextlib import closing
 import io
 import json
+import os
 from pathlib import Path
 import re
 import sqlite3
+import shutil
+import tempfile
+from datetime import datetime, timezone
 import unicodedata
 from urllib.request import urlopen
 import zipfile
@@ -15,7 +20,7 @@ def normalize(text):
                             if not unicodedata.combining(c)).split())
 
 
-def import_country(db, stream):
+def import_country(db, stream, progress=None):
     count = 0
     for line in stream:
         fields = line.rstrip("\n").split("\t")
@@ -30,7 +35,62 @@ def import_country(db, stream):
         db.executemany("INSERT OR IGNORE INTO names VALUES (?, ?)",
                        [(value, int(identifier)) for value in names])
         count += 1
+        if progress and count % 250000 == 0:
+            progress(count)
     return count
+
+
+def initialize(db):
+    db.executescript("""CREATE TABLE IF NOT EXISTS places (
+        id INTEGER PRIMARY KEY, name TEXT, latitude REAL, longitude REAL,
+        feature TEXT, code TEXT, country TEXT, admin1 TEXT);
+        CREATE TABLE IF NOT EXISTS names (name TEXT, place_id INTEGER, PRIMARY KEY(name, place_id));
+        CREATE INDEX IF NOT EXISTS names_place ON names(place_id);
+        CREATE TABLE IF NOT EXISTS metadata (key TEXT PRIMARY KEY, value TEXT);""")
+
+
+def import_archive(db, dataset):
+    url = f"https://download.geonames.org/export/dump/{dataset}.zip"
+    print(json.dumps({"stage": "downloading", "source": url}), flush=True)
+    # Worldwide archives must not be buffered entirely in RAM. ZipFile needs
+    # seekable input, so download to a temporary disk file before streaming rows.
+    with tempfile.TemporaryFile() as payload:
+        with urlopen(url, timeout=120) as response:
+            shutil.copyfileobj(response, payload, length=1024 * 1024)
+        payload.seek(0)
+        with zipfile.ZipFile(payload) as archive:
+            with archive.open(dataset + ".txt") as raw:
+                with db:
+                    count = import_country(db, io.TextIOWrapper(raw, encoding="utf-8"),
+                        progress=lambda n: print(json.dumps({"stage": "importing", "places": n}), flush=True))
+    print(json.dumps({"dataset": dataset, "places_imported": count, "source": url}), flush=True)
+    return count
+
+
+def build_database(path, countries=None):
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    # Build a global snapshot separately. Failed downloads/imports leave the old
+    # working gazetteer untouched; replacement also removes deleted source rows.
+    staged = None
+    if countries is None:
+        with tempfile.NamedTemporaryFile(dir=path.parent, prefix="geonames-global-", suffix=".sqlite3", delete=False) as temporary:
+            staged = Path(temporary.name)
+    try:
+        with closing(sqlite3.connect(staged or path)) as db:
+            initialize(db)
+            for dataset in countries or ["allCountries"]:
+                import_archive(db, dataset)
+            with db:
+                db.execute("INSERT OR REPLACE INTO metadata VALUES ('coverage', ?)",
+                           ("global" if countries is None else "country_subset",))
+                db.execute("INSERT OR REPLACE INTO metadata VALUES ('imported_at', ?)",
+                           (datetime.now(timezone.utc).isoformat(),))
+        if staged:
+            os.replace(staged, path)
+    finally:
+        if staged:
+            staged.unlink(missing_ok=True)
 
 
 class GeoNamesGeocoder:
@@ -67,34 +127,23 @@ class GeoNamesGeocoder:
                             "coordinates": [row["latitude"], row["longitude"]],
                             "geonames_id": row["id"], "feature_class": row["feature"],
                             "feature_code": row["code"], "country_code": row["country"],
+                            "admin1_code": row["admin1"],
                             "source_url": f'https://www.geonames.org/{row["id"]}/'})
         return results
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--countries", default="IQ,SY,TR,SA,IR")
-    parser.add_argument("--database", default=".telegram-data/geonames.sqlite3")
+    scope = parser.add_mutually_exclusive_group(required=True)
+    scope.add_argument("--global", dest="worldwide", action="store_true", help="Build worldwide production coverage")
+    scope.add_argument("--countries", help="Comma-separated country codes for smaller test datasets")
+    parser.add_argument("--database", help="Destination SQLite file; worldwide and test defaults use separate files")
     args = parser.parse_args()
-    countries = [c.strip().upper() for c in args.countries.split(",")]
-    if not all(re.fullmatch("[A-Z]{2}", c) for c in countries):
+    countries = [c.strip().upper() for c in args.countries.split(",")] if args.countries is not None else None
+    if countries is not None and not all(re.fullmatch("[A-Z]{2}", c) for c in countries):
         parser.error("Country codes must be two letters")
-    Path(args.database).parent.mkdir(parents=True, exist_ok=True)
-    with sqlite3.connect(args.database) as db:
-        db.executescript("""CREATE TABLE IF NOT EXISTS places (
-            id INTEGER PRIMARY KEY, name TEXT, latitude REAL, longitude REAL,
-            feature TEXT, code TEXT, country TEXT, admin1 TEXT);
-            CREATE TABLE IF NOT EXISTS names (name TEXT, place_id INTEGER, PRIMARY KEY(name, place_id));
-            CREATE INDEX IF NOT EXISTS names_place ON names(place_id);""")
-        for country in countries:
-            url = f"https://download.geonames.org/export/dump/{country}.zip"
-            with urlopen(url, timeout=60) as response:
-                payload = response.read()
-            with zipfile.ZipFile(io.BytesIO(payload)) as archive:
-                with archive.open(country + ".txt") as raw:
-                    with db:
-                        count = import_country(db, io.TextIOWrapper(raw, encoding="utf-8"))
-            print(json.dumps({"country": country, "places_imported": count, "source": url}), flush=True)
+    destination = args.database or (".telegram-data/geonames-worldwide.sqlite3" if args.worldwide else ".telegram-data/geonames.sqlite3")
+    build_database(destination, countries)
 
 
 if __name__ == "__main__":

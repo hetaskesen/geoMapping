@@ -19,6 +19,11 @@ class ConfidenceTests(unittest.TestCase):
         self.assertEqual(a["coordinate_match_percent"], b["coordinate_match_percent"])
         self.assertGreater(a["current_event_location_percent"], b["current_event_location_percent"])
         self.assertFalse(a["calibrated"])
+        assessment = event["locations"][0]["location_assessment"]
+        self.assertEqual(assessment["percent"], a["current_event_location_percent"])
+        self.assertEqual(assessment["precision"], "city")
+        self.assertFalse(assessment["calibrated"])
+        self.assertNotIn("geometry", assessment)
 
     def test_ambiguous_and_missing_are_unassessed(self):
         for status in ["ambiguous", "not_found", "context_conflict", "geocode_error"]:

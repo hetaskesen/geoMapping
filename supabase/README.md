@@ -157,6 +157,51 @@ Waiting workers do not reset running imports or process jobs until they acquire
 the lock. Stop an unwanted worker normally; do not clear the lock while it is active.
 The services do not automatically load `.env.local` or `.telegram.env.local`.
 
+### Location confidence and map precision
+
+Apply `20261031000000_location_assessment.sql` before deploying the updated map UI.
+Events accept optional `location_assessment` JSON and nullable coordinate pairs.
+Unresolved events need no fabricated point; they remain in the map's expandable
+location review list. Existing events show as unassessed, uncertain points.
+New shared snapshots and current shared views preserve assessment metadata;
+older frozen snapshots remain unassessed.
+
+Example metadata (illustrative score, not a measured probability):
+
+```json
+{
+  "percent": 65,
+  "calibrated": false,
+  "precision": "city",
+  "note": "City identified; exact event site is unknown."
+}
+```
+
+`percent` concerns whether this is the event location, not report truthfulness.
+Uncalibrated values display as **location evidence scores**, never probabilities.
+Set `calibrated: true` only with a documented, validated calibration procedure;
+an LLM's self-reported confidence is insufficient. Missing scores stay unassessed.
+The map's adjustable review threshold defaults to 80%; this is a display policy,
+not a measured accuracy target. Only calibrated scores at or above the threshold
+with `precision: "site"` use a supported-site point. Other points have a dashed
+outline and an explicit uncertainty note. City centroids never become exact sites
+merely because their score is high.
+
+For shading, supply `geometry` as a GeoJSON Polygon or MultiPolygon in longitude,
+latitude order, together with `geometry_source` identifying the boundary evidence.
+No percentage is converted to a radius. The map shades supplied boundaries and
+explains they are neither probability distributions nor confirmed incident extents.
+Validate boundaries in the producer; browser checks cover basic coordinates and
+closed rings, not topology or geographic correctness. Assessment notes and boundary
+sources are visible to shared-map viewers; include only intended public text.
+
+The local POC still writes JSONL only. A separate production location worker now
+writes Supabase events from imported messages. Apply `20261106000000_location_jobs.sql`
+and follow [production location setup](../location_poc/PRODUCTION.md) to run it.
+Message edits invalidate old events and queue a new extraction revision. The
+Telegram importer continues to save messages only. Reviewed geographic boundaries
+and calibrated percentages remain separate work.
+
 ### Session storage and disconnect
 
 The API validates each GeoMapper bearer token with Supabase Auth. Login actions

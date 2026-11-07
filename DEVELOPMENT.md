@@ -79,8 +79,9 @@ Create the first map in the workspace, rename it (blur the input or press Enter)
 and add Telegram sources. Refreshing the browser or signing in on another device
 loads the same account's data. Free quotas are enforced by database triggers.
 The workspace reads stored events in pages and displays longitude/latitude pins;
-its Refresh button reloads uploaded events. No automatic collection or uploader
-is implemented yet. Saving a source alone does not create reports or pins.
+its Refresh button reloads stored events. Telegram imports collect messages; the
+separate production location worker resolves event locations when configured.
+Saving a source requires its import and extraction jobs to run before pins appear.
 
 Manual integration check: sign up, confirm email, log in, create/rename a map,
 add three sources, reload, and verify persistence. Confirm a fourth source is
@@ -126,6 +127,16 @@ A database advisory lock prevents overlapping workers and releases on process ex
 restart the worker to requeue interrupted jobs. Message upserts make replay safe.
 Use a process supervisor to restart the worker after crashes. Refresh rescans the
 selected window, updates edits, and retains older rows; it does not detect deletions.
+
+## Production event locations
+
+The separate location worker now connects imported Supabase messages to event
+storage and the map. See [production deployment](location_poc/PRODUCTION.md) for
+migrations, the Render worker/disk configuration, and server-only settings.
+Worldwide geographic coverage is required in production; local experiments can
+keep the smaller test database. The worker writes candidate locations and review
+metadata, with unassessed confidence. Automated geographic resolution is not
+independent verification of an incident. Area shading requires supplied boundaries.
 
 ## Telegram retrieval pilot
 

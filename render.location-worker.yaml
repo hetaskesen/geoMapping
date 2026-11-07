@@ -1,0 +1,21 @@
+# Optional Blueprint for the NEW extraction worker only. Existing web/API/Telegram
+# services are unchanged. Apply migrations before creating this service.
+services:
+  - type: worker
+    name: geomapping-locations
+    runtime: python
+    buildCommand: pip install -r scripts/location-worker-requirements.txt
+    startCommand: bash scripts/start_location_worker.sh
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: OPENAI_MODEL
+        sync: false
+      - key: GEONAMES_DATABASE
+        value: /var/data/geonames/geonames.sqlite3
+    disk:
+      name: geonames
+      mountPath: /var/data
+      sizeGB: 10

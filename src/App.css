@@ -1809,6 +1809,33 @@ td {
   cursor: pointer;
 }
 .mapboxgl-popup-content { color: var(--text); font-family: inherit; }
+.mapboxgl-popup-content { white-space: pre-line; }
+.map-report-marker.location-uncertain {
+  background-color: var(--surface) !important;
+  border: 3px dashed #9b6400;
+  box-shadow: 0 0 0 6px #9b640020;
+}
+.location-map-key {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 1;
+  width: min(310px, calc(100% - 72px));
+  max-height: calc(100% - 80px);
+  overflow: auto;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.location-map-key summary { cursor: pointer; font-weight: 600; }
+.location-map-key label, .location-map-key input, .location-map-key li span { display: block; }
+.location-map-key input { width: 100%; }
+.location-map-key ul { padding-left: 16px; }
+.location-map-key li { margin-bottom: 12px; }
 .event-empty.map-empty-summary {
   top: auto;
   bottom: 52px;

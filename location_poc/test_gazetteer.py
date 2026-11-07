@@ -3,12 +3,57 @@ from pathlib import Path
 import sqlite3
 import tempfile
 import unittest
+from unittest.mock import patch
+import zipfile
 
-from location_poc.gazetteer import GeoNamesGeocoder, import_country, normalize
+from location_poc.gazetteer import GeoNamesGeocoder, build_database, import_country, main, normalize
 from location_poc.context import check_parent_context
 
 
 class GazetteerTests(unittest.TestCase):
+    def test_test_and_production_commands_use_separate_destinations(self):
+        with patch('sys.argv', ['gazetteer', '--countries', 'IQ,SY']), patch('location_poc.gazetteer.build_database') as build:
+            main()
+            build.assert_called_once_with('.telegram-data/geonames.sqlite3', ['IQ', 'SY'])
+        with patch('sys.argv', ['gazetteer', '--global']), patch('location_poc.gazetteer.build_database') as build:
+            main()
+            build.assert_called_once_with('.telegram-data/geonames-worldwide.sqlite3', None)
+        with patch('sys.argv', ['gazetteer']), patch('sys.stderr', new_callable=io.StringIO):
+            with self.assertRaises(SystemExit):
+                main()
+
+    def test_worldwide_default_replaces_subset_and_preserves_foreign_aliases(self):
+        def row(identifier, name, aliases, country):
+            return '\t'.join([str(identifier), name, name, aliases, '1', '2', 'P', 'PPL',
+                              country, '', '01', '', '', '', '0', '', '', '', '2026-01-01']) + '\n'
+        payload = io.BytesIO()
+        with zipfile.ZipFile(payload, 'w') as archive:
+            archive.writestr('allCountries.txt', row(1, 'Kyiv', 'Київ', 'UA')
+                            + row(2, 'Kinshasa', '', 'CD') + row(3, 'Erbil', 'هەولێر', 'IQ'))
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'places.sqlite3'
+            path.write_bytes(b'old snapshot')
+            with patch('location_poc.gazetteer.urlopen', return_value=io.BytesIO(payload.getvalue())) as download, patch('builtins.print'):
+                build_database(path)
+            self.assertTrue(download.call_args.args[0].endswith('/allCountries.zip'))
+            geocoder = GeoNamesGeocoder(path)
+            self.assertEqual(geocoder('Київ')[0]['country_code'], 'UA')
+            self.assertEqual(geocoder('Kinshasa')[0]['country_code'], 'CD')
+            self.assertEqual(geocoder('هەولێر')[0]['country_code'], 'IQ')
+            geocoder.close()
+            with sqlite3.connect(path) as db:
+                self.assertEqual(db.execute("select value from metadata where key='coverage'").fetchone()[0], 'global')
+
+    def test_failed_global_rebuild_keeps_previous_database(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'places.sqlite3'
+            path.write_bytes(b'working snapshot')
+            with patch('location_poc.gazetteer.urlopen', side_effect=OSError('offline')), patch('builtins.print'):
+                with self.assertRaises(OSError):
+                    build_database(path)
+            self.assertEqual(path.read_bytes(), b'working snapshot')
+            self.assertEqual(list(Path(directory).glob('geonames-global-*')), [])
+
     def test_alternate_names_country_filters_and_ambiguity(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "places.sqlite3"

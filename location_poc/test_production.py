@@ -1,0 +1,170 @@
+import os
+import unittest
+from unittest.mock import Mock, patch
+from types import SimpleNamespace
+from urllib.error import URLError
+from uuid import uuid4
+
+from location_poc.production import prepare_events
+from scripts.location_worker import ConfigurationRejected, process_one, run
+
+
+TEXT = 'Explosion in Erbil, Iraq.'
+CANDIDATE = {'geonames_id': 1, 'display_name': 'Erbil, IQ', 'feature_class': 'P',
+             'feature_code': 'PPLA', 'latitude': 36.19, 'longitude': 44.01,
+             'country_code': 'IQ', 'source_url': 'https://www.geonames.org/1/'}
+
+
+def extraction():
+    return {'events': [{'summary': 'Reported explosion in Erbil', 'evidence': TEXT,
+                       'assertion': 'reported', 'time_status': 'current', 'places': [
+                           {'mention': 'Erbil', 'evidence': 'in Erbil', 'role': 'event_site', 'precision': 'city'}]}]}
+
+
+def model():
+    result = Mock(return_value=extraction())
+    result.model = 'test-model'
+    result.request.return_value = {'selections': [{'event_index': 0, 'place_index': 0,
+                                                  'geonames_id': 1, 'evidence': 'in Erbil'}]}
+    return result
+
+
+class ResolverTests(unittest.TestCase):
+    def test_selected_city_is_a_representative_point_without_invented_confidence(self):
+        row = prepare_events({'text': TEXT}, extraction(), lambda _: [CANDIDATE], model())[0]
+        self.assertEqual([row['latitude'], row['longitude']], [36.19, 44.01])
+        self.assertEqual(row['location_assessment']['precision'], 'city')
+        self.assertIsNone(row['location_assessment']['percent'])
+        self.assertFalse(row['location_assessment']['calibrated'])
+
+    def test_origins_denials_historical_and_planned_events_cannot_generate_pins(self):
+        for field, value in [('assertion', 'denied'), ('time_status', 'historical'), ('time_status', 'planned')]:
+            data = extraction()
+            data['events'][0][field] = value
+            lookup = Mock()
+            self.assertEqual(prepare_events({'text': TEXT}, data, lookup, model()), [])
+            lookup.assert_not_called()
+        data = extraction()
+        data['events'][0]['places'][0]['role'] = 'origin'
+        self.assertEqual(prepare_events({'text': TEXT}, data, Mock(), model()), [])
+
+    def test_approximate_area_and_facility_type_conflicts_remain_unmapped(self):
+        for precision in ('approximate', 'site', 'administrative_area'):
+            data = extraction()
+            data['events'][0]['places'][0]['precision'] = precision
+            row = prepare_events({'text': TEXT}, data, lambda _: [CANDIDATE], model())[0]
+            self.assertIsNone(row['latitude'])
+            self.assertIsNone(row['longitude'])
+
+    def test_fabricated_ids_and_evidence_and_missing_selections_are_rejected(self):
+        for response in [
+            {'selections': []},
+            {'selections': [{'event_index': 0, 'place_index': 0, 'geonames_id': 999, 'evidence': 'in Erbil'}]},
+            {'selections': [{'event_index': 0, 'place_index': 0, 'geonames_id': 1, 'evidence': 'in Baghdad'}]},
+        ]:
+            resolver = model()
+            resolver.request.return_value = response
+            with self.assertRaises(ValueError):
+                prepare_events({'text': TEXT}, extraction(), lambda _: [CANDIDATE], resolver)
+
+    def test_missing_or_excessive_candidates_abstain_without_model_resolution(self):
+        for candidates in ([], [dict(CANDIDATE, geonames_id=i) for i in range(26)]):
+            resolver = model()
+            row = prepare_events({'text': TEXT}, extraction(), lambda _: candidates, resolver)[0]
+            self.assertIsNone(row['latitude'])
+            resolver.request.assert_not_called()
+
+
+class ConfigurationTests(unittest.TestCase):
+    def test_configuration_rejection_pauses_instead_of_failing_more_queued_messages(self):
+        db = Mock()
+        db.execute.return_value.fetchone.return_value = {'acquired': True}
+        with patch.dict(os.environ, {'DATABASE_URL': 'postgresql://test:5432/test', 'OPENAI_MODEL': 'test-model'}), \
+                patch('scripts.location_worker.OpenAIExtractor'), \
+                patch('scripts.location_worker.GeoNamesGeocoder'), \
+                patch('psycopg.connect') as connect, \
+                patch('scripts.location_worker.process_one', side_effect=ConfigurationRejected) as process, \
+                patch('scripts.location_worker.time.sleep', side_effect=KeyboardInterrupt) as sleep, \
+                patch('builtins.print'):
+            connect.return_value.__enter__.return_value = db
+            with self.assertRaises(KeyboardInterrupt):
+                run(SimpleNamespace(gazetteer='test.sqlite3', allow_test_gazetteer=True, once=False, limit=None))
+        process.assert_called_once()
+        sleep.assert_called_once_with(30)
+
+
+@unittest.skipUnless(os.getenv('DATABASE_URL'), 'Requires migrated disposable PostgreSQL DATABASE_URL')
+class WorkerIntegrationTests(unittest.TestCase):
+    def setUp(self):
+        import psycopg
+        from psycopg.rows import dict_row
+        self.db = psycopg.connect(os.environ['DATABASE_URL'], autocommit=True, row_factory=dict_row)
+        self.owner = uuid4()
+        self.db.execute('insert into auth.users(id) values (%s)', (self.owner,))
+        self.map = self.db.execute("insert into public.maps(owner_id,name) values (%s,'Location test') returning id", (self.owner,)).fetchone()['id']
+        self.source = self.db.execute("insert into public.sources(map_id,title,url) values (%s,'News','https://t.me/test_news') returning id", (self.map,)).fetchone()['id']
+        self.message = self.db.execute("""insert into public.messages(source_id,channel_id,message_id,published_at,text,url)
+            values (%s,1,1,now(),%s,'https://t.me/test_news/1') returning id""", (self.source, TEXT)).fetchone()['id']
+
+    def tearDown(self):
+        self.db.execute('reset role')
+        self.db.execute('delete from auth.users where id=%s', (self.owner,))
+        self.db.close()
+
+    def job(self):
+        return self.db.execute('select * from public.location_jobs where message_id=%s', (self.message,)).fetchone()
+
+    def test_processing_is_repeatable_and_unchanged_imports_do_not_requeue(self):
+        resolver = model()
+        self.assertTrue(process_one(self.db, resolver, lambda _: [CANDIDATE]))
+        self.assertEqual(self.job()['status'], 'completed')
+        self.assertFalse(process_one(self.db, resolver, lambda _: [CANDIDATE]))
+        self.db.execute('update public.messages set text=text where id=%s', (self.message,))
+        self.assertEqual(self.job()['revision'], 1)
+        self.assertEqual(self.job()['status'], 'completed')
+        self.assertEqual(self.db.execute('select count(*) as n from public.events where message_id=%s', (self.message,)).fetchone()['n'], 1)
+        resolver.assert_called_once()
+
+    def test_edit_invalidates_old_events_and_blocks_inflight_stale_results(self):
+        resolver = model()
+        process_one(self.db, resolver, lambda _: [CANDIDATE])
+        self.db.execute('update public.messages set text=%s where id=%s', (TEXT + ' Updated.', self.message))
+        self.assertEqual(self.db.execute('select count(*) as n from public.events where message_id=%s', (self.message,)).fetchone()['n'], 0)
+        def edit_while_reading(text, **kwargs):
+            self.db.execute('update public.messages set text=%s where id=%s', ('New evidence.', self.message))
+            return extraction()
+        resolver.side_effect = edit_while_reading
+        process_one(self.db, resolver, lambda _: [CANDIDATE])
+        self.assertEqual(self.job()['status'], 'queued')
+        self.assertEqual(self.job()['revision'], 3)
+        self.assertEqual(self.db.execute('select count(*) as n from public.events where message_id=%s', (self.message,)).fetchone()['n'], 0)
+
+    def test_deletion_during_extraction_does_not_resurrect_events(self):
+        resolver = model()
+        def delete_while_reading(text, **kwargs):
+            self.db.execute('delete from public.sources where id=%s', (self.source,))
+            return extraction()
+        resolver.side_effect = delete_while_reading
+        process_one(self.db, resolver, lambda _: [CANDIDATE])
+        self.assertIsNone(self.job())
+
+    def test_temporary_errors_retry_durably_and_stop_after_five_attempts(self):
+        resolver = model()
+        resolver.side_effect = URLError('offline')
+        for attempt in range(1, 6):
+            process_one(self.db, resolver, Mock())
+            self.assertEqual(self.job()['attempts'], attempt)
+            self.assertEqual(self.job()['status'], 'queued' if attempt < 5 else 'failed')
+            self.db.execute('update public.location_jobs set next_attempt_at=now() where message_id=%s', (self.message,))
+
+    def test_job_progress_is_owner_scoped_and_browser_cannot_forge_status(self):
+        import psycopg
+        self.db.execute("select set_config('request.jwt.claim.sub',%s,false)", (str(self.owner),))
+        self.db.execute('set role authenticated')
+        self.assertEqual(self.db.execute('select count(*) as n from public.location_jobs').fetchone()['n'], 1)
+        with self.assertRaises(psycopg.errors.InsufficientPrivilege):
+            self.db.execute("update public.location_jobs set status='completed'")
+        self.db.execute("select set_config('request.jwt.claim.sub',%s,false)", (str(uuid4()),))
+        self.assertEqual(self.db.execute('select count(*) as n from public.location_jobs').fetchone()['n'], 0)
+        summary = self.db.execute('select public.location_job_summary(%s) as value', (self.source,)).fetchone()['value']
+        self.assertEqual(sum(summary.values()), 0)

@@ -1,0 +1,144 @@
+"""Convert Supabase Telegram messages into evidence-linked geographic events."""
+import argparse
+from contextlib import closing
+import os
+from pathlib import Path
+import sqlite3
+import sys
+import time
+from urllib.parse import urlparse
+from urllib.error import URLError
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from location_poc.gazetteer import GeoNamesGeocoder
+from location_poc.llm import ExtractionAPIError, OpenAIExtractor, validate_extraction
+from location_poc.production import prepare_events
+
+LOCK = 784192037
+MAX_ATTEMPTS = 5
+
+
+class ConfigurationRejected(RuntimeError):
+    pass
+
+
+def complete_job(db, job, rows):
+    from psycopg.types.json import Jsonb
+    with db.transaction():
+        # Match message -> job lock order used by the edit trigger.
+        current = db.execute('select text from public.messages where id=%s for update',
+                             (job['message_id'],)).fetchone()
+        active = db.execute("select revision,status from public.location_jobs where message_id=%s for update",
+                            (job['message_id'],)).fetchone()
+        if not current or not active or current['text'] != job['text'] or active['revision'] != job['revision'] or active['status'] != 'running':
+            return False
+        db.execute('delete from public.events where message_id=%s', (job['message_id'],))
+        for row in rows:
+            db.execute('''insert into public.events(message_id,title,latitude,longitude,location_assessment)
+                values (%s,%s,%s,%s,%s)''', (job['message_id'], row['title'], row['latitude'],
+                                          row['longitude'], Jsonb(row['location_assessment'])))
+        db.execute("""update public.location_jobs set status='completed',error=null,updated_at=now()
+            where message_id=%s""", (job['message_id'],))
+    return True
+
+
+def process_one(db, model, geocode):
+    # The session advisory lock serializes claim/recovery across worker instances.
+    job = db.execute("""update public.location_jobs j set status='running',attempts=attempts+1,updated_at=now()
+        from (select message_id from public.location_jobs where status='queued'
+              and next_attempt_at<=now() order by next_attempt_at,message_id limit 1) due,
+             public.messages m
+        where j.message_id=due.message_id and m.id=j.message_id
+        returning j.*,m.text,m.published_at,m.url""").fetchone()
+    if not job:
+        return False
+    try:
+        if len(job['text']) > 20000:
+            raise ValueError('Message exceeds extraction size limit')
+        extraction = validate_extraction(model(job['text'], published_at=job['published_at'].isoformat()), job['text']) if job['text'].strip() else {'events': []}
+        if len(extraction['events']) > 30 or sum(len(e['places']) for e in extraction['events']) > 100:
+            raise ValueError('Extraction exceeds event limit')
+        rows = prepare_events(job, extraction, geocode, model)
+        saved = complete_job(db, job, rows)
+        print(f"Location job {job['message_id']}: {'saved ' + str(len(rows)) + ' event locations' if saved else 'superseded by edit/deletion'}.", flush=True)
+    except (ValueError, OSError, URLError) as error:
+        temporary = isinstance(error, (OSError, URLError)) or (
+            isinstance(error, ExtractionAPIError) and (error.status == 429 or error.status >= 500))
+        retry = temporary and job['attempts'] < MAX_ATTEMPTS
+        delay = max(60 * 2 ** (job['attempts'] - 1), getattr(error, 'retry_after', 0))
+        reason = ('Temporary extraction service failure; retry scheduled.' if retry else
+                  'Location extraction failed; check worker configuration or source evidence.')
+        db.execute("""update public.location_jobs set status=%s,error=%s,
+            next_attempt_at=now()+(%s * interval '1 second'),updated_at=now()
+            where message_id=%s and revision=%s and status='running'""",
+                   ('queued' if retry else 'failed', reason, delay, job['message_id'], job['revision']))
+        print(f"Location job {job['message_id']}: {reason} ({type(error).__name__})", flush=True)
+        if isinstance(error, ExtractionAPIError) and error.status in (400, 401, 403, 404):
+            # Stop instead of failing the entire backlog with a broken key/model.
+            raise ConfigurationRejected('Extraction API configuration rejected; correct the key/model before restarting.') from None
+    return True
+
+
+def run(args):
+    import psycopg
+    from psycopg.rows import dict_row
+    database = os.environ['DATABASE_URL']
+    if urlparse(database).port == 6543:
+        raise ValueError('Use a direct PostgreSQL or session-pooler connection, not transaction pooling.')
+    model = OpenAIExtractor(os.environ['OPENAI_MODEL'])
+    with closing(GeoNamesGeocoder(args.gazetteer)) as geocode:
+        if not args.allow_test_gazetteer:
+            try:
+                coverage = geocode.db.execute("select value from metadata where key='coverage'").fetchone()
+            except sqlite3.Error:
+                coverage = None
+            if not coverage or coverage['value'] != 'global':
+                raise ValueError('Production requires a completed global gazetteer. Use --allow-test-gazetteer only for local tests.')
+        with psycopg.connect(database, autocommit=True, row_factory=dict_row) as db:
+            announced = False
+            while not db.execute('select pg_try_advisory_lock(%s) as acquired', (LOCK,)).fetchone()['acquired']:
+                if args.once or args.limit:
+                    print('Another location worker holds the lock; skipping.', flush=True)
+                    return
+                if not announced:
+                    print('Waiting for the previous location worker to release its lock.', flush=True)
+                    announced = True
+                time.sleep(5)
+            db.execute("update public.location_jobs set status='queued' where status='running'")
+            print('Location worker ready; geographic attribution: GeoNames CC BY 4.0.', flush=True)
+            processed = 0
+            while True:
+                try:
+                    worked = process_one(db, model, geocode)
+                except ConfigurationRejected:
+                    if args.once or args.limit:
+                        raise
+                    # Keep a supervisor from restarting into the next queued job
+                    # and failing the entire backlog with the same broken key.
+                    print('Extraction API configuration rejected. Processing paused; correct the key/model and restart this worker.', flush=True)
+                    while True:
+                        time.sleep(30)
+                if worked:
+                    processed += 1
+                    if args.once or (args.limit and processed >= args.limit):
+                        return
+                elif args.once or args.limit:
+                    return
+                else:
+                    time.sleep(5)
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--gazetteer', default=os.environ.get('GEONAMES_DATABASE', '.telegram-data/geonames-worldwide.sqlite3'))
+    parser.add_argument('--allow-test-gazetteer', action='store_true')
+    parser.add_argument('--once', action='store_true', help='Process at most one due message')
+    parser.add_argument('--limit', type=int, help='Process at most this many due messages and exit')
+    args = parser.parse_args()
+    if args.limit is not None and args.limit < 1:
+        parser.error('--limit must be positive')
+    os.umask(0o077)
+    try:
+        run(args)
+    except KeyboardInterrupt:
+        pass

@@ -97,6 +97,17 @@ def score_result(result):
                                   "kind": "heuristic_evidence_score",
                                   "calibrated": False, "version": VERSION,
                                   "reasons": reasons}
+        code = candidates[0].get("feature_code", "") if len(candidates) == 1 else ""
+        precision = "city" if code.startswith("PPL") else "administrative_area" if code.startswith("ADM") else "unknown"
+        # Optional event-storage metadata consumed by the map. No boundary or
+        # radius can be deduced from these evidence scores. Exporters must keep
+        # latitude/longitude order conversion separate from this metadata.
+        location["location_assessment"] = {
+            "percent": event, "calibrated": False,
+            "kind": "heuristic_evidence_score", "version": VERSION,
+            "precision": precision,
+            "note": "; ".join(reasons),
+        }
     result["confidence"] = {
         "percent": max(event_scores) if event_scores else None,
         "scope": "strongest selected current-event location in this message",

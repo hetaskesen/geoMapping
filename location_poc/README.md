@@ -1,6 +1,21 @@
 # Telegram → locations → coordinates POC
 
+For the deployable Supabase event writer, see [production setup](PRODUCTION.md).
+Local experiments below remain available with small geographic test datasets.
+
+For the experimental LLM event/role extractor and side-by-side spaCy comparison,
+see [LLM experiment](LLM_EXPERIMENT.md). This is a separate review workflow;
+it does not publish incident coordinates.
+
 ## Confidence scores and broader cases
+
+Each location also emits `location_assessment` for the map UI: the current-event
+evidence percentage, `calibrated: false`, a conservative precision label, and
+explanatory notes. It contains no invented boundary or uncertainty radius.
+See [map display and storage](../supabase/README.md#location-confidence-and-map-precision).
+The POC remains separate from event storage; this metadata is not automatically
+uploaded. Pipeline coordinates are latitude/longitude; GeoJSON and the map use
+longitude/latitude.
 
 Every CLI output includes a message `confidence.percent` and per-location
 `coordinate_match_percent` and `current_event_location_percent`, plus reasons.
@@ -51,7 +66,7 @@ the small English model missed. `--regional` adds exact token phrases from that
 sample (see `regional.py`) and preserves the method for each extraction. It is
 a small seed vocabulary, not a complete gazetteer or a trained model.
 
-GeoNames offers downloadable country files with canonical and alternate names,
+GeoNames offers a worldwide dump with canonical and alternate names,
 coordinates, and feature types under CC BY 4.0. See the
 [source and license](https://www.geonames.org/about.html). Download once:
 
@@ -65,7 +80,36 @@ The second command is entirely offline, uses no API key, and does not send
 messages or place names to a service. Exact canonical/alternate-name lookup
 normalizes case and diacritics, retaining all candidates and their GeoNames IDs.
 It does not substitute a city point for a missing airport/base/village. Coverage
-is restricted to downloaded countries. `--country-codes` narrows those countries;
+depends on the selected dataset. Local tests use a small country subset; production
+uses the complete worldwide dataset. Imports require an explicit `--countries`
+or `--global` choice, preventing accidental worldwide downloads during testing.
+`--country-codes` optionally restricts lookup results and should be omitted
+for global retrieval; geographic context belongs in candidate resolution.
+The local default stays `.telegram-data/geonames.sqlite3`. To prepare production:
+
+```sh
+.venv/bin/python -m location_poc.gazetteer --global
+```
+
+This creates `.telegram-data/geonames-worldwide.sqlite3` separately. The extraction
+CLIs accept `GEONAMES_DATABASE` as their default path, with `--gazetteer` overriding
+it. In production, provision the global file on persistent server storage, set
+`GEONAMES_DATABASE` to its absolute path, and omit `--country-codes`. Local tests
+need neither the global file nor this environment variable. To build directly on
+server storage, use `--global --database /YOUR/PERSISTENT/DIRECTORY/geonames.sqlite3`.
+Stop/restart extraction readers after an atomic dataset replacement so they open
+the new snapshot. Do not rebuild the global dataset on each worker start. The
+Telegram message-import worker does not yet use the gazetteer; this setting is
+for the extraction CLIs and their future production worker integration.
+
+The worldwide import uses `allCountries.zip`, streams downloads to disk, and
+builds a replacement database before swapping it in; a failed global rebuild
+preserves the previous production database. Allow multiple GB of disk space and time for
+the full import. Coverage metadata is written only on successful completion.
+This imports the names/aliases supplied in the main dump, not the separate
+language-tagged `alternateNamesV2` dataset. Worldwide coverage does not guarantee
+every facility, informal name, or transliteration is present. GeoNames supplies
+points, not the area boundaries needed for shading.
 `--context` supports a country name found in the dataset.
 
 Each mention includes `context_text` (its paragraph) and a simple `relation_hint`

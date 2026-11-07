@@ -1,0 +1,73 @@
+export const DEFAULT_LOCATION_THRESHOLD = 80;
+
+export function validCoordinate(value) {
+  return Array.isArray(value) && value.length === 2 && value.every(Number.isFinite)
+    && Math.abs(value[0]) <= 180 && Math.abs(value[1]) <= 90;
+}
+
+// Accept only explicit polygons, never infer a radius from a percentage.
+export function validArea(geometry) {
+  const polygon = rings => Array.isArray(rings) && rings.length > 0 && rings.every(ring =>
+    Array.isArray(ring) && ring.length >= 4 && ring.every(validCoordinate)
+    && ring[0][0] === ring.at(-1)[0] && ring[0][1] === ring.at(-1)[1]);
+  return geometry?.type === 'Polygon' ? polygon(geometry.coordinates)
+    : geometry?.type === 'MultiPolygon' && Array.isArray(geometry.coordinates)
+      && geometry.coordinates.length > 0 && geometry.coordinates.every(polygon);
+}
+
+export function eventMapPoint(event) {
+  return { coordinates: [event.longitude, event.latitude], label: event.title,
+    color: 'primary', assessment: event.location_assessment,
+    sourceUrl: event.messages?.url || event.source_url,
+    reportedAt: event.messages?.published_at || event.reported_at };
+}
+
+export function locationDisplay(point, threshold = DEFAULT_LOCATION_THRESHOLD) {
+  const assessment = point.assessment || {};
+  const percent = Number.isFinite(assessment.percent) && assessment.percent >= 0
+    && assessment.percent <= 100 ? assessment.percent : null;
+  const calibrated = assessment.calibrated === true;
+  const score = percent === null ? 'Location confidence not assessed'
+    : `${calibrated ? 'Location confidence' : 'Location evidence score'}: ${percent}%${calibrated ? '' : ' (uncalibrated)'}`;
+  const low = percent === null || percent < threshold;
+  const area = validArea(assessment.geometry) && typeof assessment.geometry_source === 'string'
+    && assessment.geometry_source.trim() ? assessment.geometry : null;
+  const coordinate = validCoordinate(point.coordinates);
+  const mode = area ? 'area' : !coordinate ? 'unmapped'
+    : assessment.precision === 'site' && calibrated && !low ? 'point' : 'uncertain';
+  const precision = typeof assessment.precision === 'string' ? assessment.precision : 'unknown';
+  const notes = [score, `Location precision: ${precision}`];
+  if (low) notes.push(calibrated && percent !== null && percent < 50
+    ? 'Location match is more likely incorrect than correct; review required.'
+    : 'Location uncertain; this match may be incorrect.');
+  if (mode === 'area') notes.push('Shading shows the supplied geographic area, not a probability distribution or confirmed incident extent.');
+  if (mode === 'uncertain') notes.push('Candidate or representative point; exact event location is not established.');
+  if (mode === 'unmapped') notes.push('No usable geography; awaiting location review.');
+  if (typeof assessment.note === 'string' && assessment.note.trim()) notes.push(assessment.note);
+  if (typeof assessment.evidence === 'string' && assessment.evidence.trim()) notes.push(`Source evidence: ${assessment.evidence}`);
+  if (assessment.assertion) notes.push(`Report assertion: ${assessment.assertion}`);
+  if (assessment.time_status) notes.push(`Timing at publication: ${assessment.time_status}`);
+  if (mode === 'unmapped' && Array.isArray(assessment.candidates)) {
+    const names = assessment.candidates.map(candidate => candidate.display_name).filter(name => typeof name === 'string');
+    if (names.length) notes.push(`Candidates for review: ${names.join('; ')}`);
+  }
+  if (point.reportedAt && Number.isFinite(Date.parse(point.reportedAt))) notes.push(`Published: ${new Date(point.reportedAt).toLocaleString()}`);
+  if (area) notes.push(`Boundary source: ${assessment.geometry_source}`);
+  return { mode, area, percent, low, description: [point.label, ...notes].join('\n') };
+}
+
+export function geographicBounds(points) {
+  const coordinates = [];
+  for (const point of points) {
+    const display = locationDisplay(point);
+    if (display.area) {
+      const polygons = display.area.type === 'Polygon' ? [display.area.coordinates] : display.area.coordinates;
+      polygons.forEach(rings => rings.forEach(ring => coordinates.push(...ring)));
+    } else if (validCoordinate(point.coordinates)) coordinates.push(point.coordinates);
+  }
+  if (!coordinates.length) return null;
+  return coordinates.reduce((bounds, [lon, lat]) => [
+    [Math.min(bounds[0][0], lon), Math.min(bounds[0][1], lat)],
+    [Math.max(bounds[1][0], lon), Math.max(bounds[1][1], lat)],
+  ], [[180, 90], [-180, -90]]);
+}
