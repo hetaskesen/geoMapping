@@ -57,7 +57,7 @@ def process_one(db, model, geocode):
         from (select message_id from public.location_jobs where status='queued'
               and next_attempt_at<=now() order by next_attempt_at,message_id limit 1) due,
              public.messages m
-        where j.message_id=due.message_id and m.id=j.message_id
+        where j.message_id=due.message_id and m.id=j.message_id and j.status='queued'
         returning j.*,m.text,m.published_at,m.url""").fetchone()
     if not job:
         return False

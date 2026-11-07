@@ -31,19 +31,26 @@ def candidate_compatible(place, candidate):
         return candidate.get('feature_class') == 'S'
     if precision == 'natural_feature':
         return candidate.get('feature_class') in ('T', 'H', 'V')
+    if precision == 'country':
+        return code == 'PCLI'
+    if precision == 'region':
+        return code.startswith('ADM') or code in ('RGN', 'AREA')
+    if precision == 'route':
+        return candidate.get('feature_class') == 'R'
     # 'near X' cannot be promoted to a precise point for X.
     return False
 
 
-def prepare_events(message, extraction, geocode, model):
+def prepare_events(message, extraction, geocode, model, include_planned=False):
     sites = []
     for ei, event in enumerate(extraction['events']):
-        if event['assertion'] == 'denied' or event['time_status'] in ('historical', 'planned'):
+        if event['assertion'] == 'denied' or event['time_status'] == 'historical' or (
+                event['time_status'] == 'planned' and not include_planned):
             continue
         for pi, place in enumerate(event['places']):
             if place['role'] != 'event_site':
                 continue
-            candidates = geocode(place['mention'])
+            candidates = geocode(place.get('lookup_name') or place['mention'])
             compatible = [candidate for candidate in candidates if candidate_compatible(place, candidate)]
             # Preserve ambiguity; don't hide a truncation and choose from an
             # arbitrary first page. Overly broad searches remain unresolved.
