@@ -4,7 +4,7 @@ import math
 
 from .llm import object_schema
 
-VERSION = 'location-production-v1'
+VERSION = 'location-production-v2'
 SELECTIONS = object_schema({'selections': {'type': 'array', 'items': object_schema({
     'event_index': {'type': 'integer'}, 'place_index': {'type': 'integer'},
     'geonames_id': {'type': ['integer', 'null']}, 'evidence': {'type': 'string'},
@@ -29,6 +29,8 @@ def candidate_compatible(place, candidate):
         return code.startswith('ADM') or code == 'PCLI'
     if precision == 'site':
         return candidate.get('feature_class') == 'S'
+    if precision == 'natural_feature':
+        return candidate.get('feature_class') in ('T', 'H', 'V')
     # 'near X' cannot be promoted to a precise point for X.
     return False
 

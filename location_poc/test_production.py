@@ -6,6 +6,7 @@ from urllib.error import URLError
 from uuid import uuid4
 
 from location_poc.production import prepare_events
+from location_poc.llm import validate_extraction
 from scripts.location_worker import ConfigurationRejected, process_one, requeue_source, run
 
 
@@ -30,6 +31,24 @@ def model():
 
 
 class ResolverTests(unittest.TestCase):
+    def test_qeshm_island_strike_resolves_natural_feature_not_same_named_city(self):
+        text = "Tasnim: Two missiles have struck Iran's Qeshm Island."
+        data = {'events': [{'summary': 'Missiles struck Qeshm Island', 'evidence': text,
+                'assertion': 'reported', 'time_status': 'current', 'places': [
+                    {'mention': 'Qeshm Island', 'evidence': 'Qeshm Island',
+                     'role': 'event_site', 'precision': 'natural_feature'}]}]}
+        validate_extraction(data, text)
+        island = dict(CANDIDATE, display_name='Qeshm Island, IR', country_code='IR',
+                      feature_class='T', feature_code='ISL', latitude=26.8, longitude=55.9)
+        resolver = model()
+        resolver.request.return_value['selections'][0]['evidence'] = 'Qeshm Island'
+        row = prepare_events({'text': text}, data,
+                             lambda _: [island, dict(CANDIDATE, geonames_id=2)], resolver)[0]
+        self.assertEqual([row['latitude'], row['longitude']], [26.8, 55.9])
+        self.assertEqual(row['location_assessment']['compatible_candidate_count'], 1)
+        self.assertEqual(row['location_assessment']['precision'], 'natural_feature')
+        self.assertIsNone(row['location_assessment']['percent'])
+
     def test_selected_city_is_a_representative_point_without_invented_confidence(self):
         row = prepare_events({'text': TEXT}, extraction(), lambda _: [CANDIDATE], model())[0]
         self.assertEqual([row['latitude'], row['longitude']], [36.19, 44.01])

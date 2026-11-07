@@ -48,6 +48,22 @@ class LLMTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate_extraction(data, self.text)
 
+    @patch.dict('os.environ', {'OPENAI_API_KEY': 'test-key'})
+    def test_invalid_nested_evidence_is_regenerated_once_and_revalidated(self):
+        invalid = self.extraction()
+        invalid['events'][0]['evidence'] = 'attacked a village near Duhok.'
+        extractor = OpenAIExtractor('test-model')
+        extractor.request = Mock(side_effect=[invalid, self.extraction()])
+        self.assertEqual(extractor(self.text), self.extraction())
+        self.assertEqual(extractor.request.call_count, 2)
+        self.assertEqual(extractor.request.call_args.args[0], self.text)
+        self.assertIn('previous extraction failed validation', extractor.request.call_args.args[2])
+
+        extractor.request = Mock(return_value=invalid)
+        with self.assertRaisesRegex(ValueError, 'Place evidence is not grounded'):
+            extractor(self.text)
+        self.assertEqual(extractor.request.call_count, 2)
+
     @patch.dict("os.environ", {"OPENAI_API_KEY": "test-key"})
     @patch("location_poc.llm.urlopen")
     def test_transport_schema_and_fail_closed_responses(self, transport):

@@ -10,9 +10,9 @@ from urllib.request import Request, urlopen
 from .gazetteer import GeoNamesGeocoder
 from .pipeline import SpacyExtractor, process_message, telegram_messages
 
-VERSION = "event-extraction-v1"
+VERSION = "event-extraction-v2"
 ROLES = ["event_site", "origin", "destination", "background", "unknown"]
-PRECISIONS = ["site", "city", "administrative_area", "approximate", "unknown"]
+PRECISIONS = ["site", "city", "administrative_area", "natural_feature", "approximate", "unknown"]
 
 
 def object_schema(properties):
@@ -38,9 +38,19 @@ Evidence must be nonempty exact contiguous quotes from the original message;
 each place mention must occur inside its evidence, which must occur inside the
 event evidence. Preserve original spelling and language of mentions.
 Distinguish event sites from actor origins, destinations and background places.
+An explicitly named island, mountain, river, lake or other natural feature where
+an event occurs is an event_site with precision natural_feature. It is not a
+city, administrative area or facility. Keep the full named feature as the mention.
+Use site for named facilities, city for settlements, administrative_area for
+countries and administrative divisions. Do not substitute an actor's country
+for an unnamed facility or other unspecified event site.
 Do not infer an unnamed village from a nearby city. Mark 'near' locations approximate.
 Identify historical/planned events, denials and uncertainty. Use unknown when unclear.
 Interpret current relative to the report's publication, not today's date.
+A newly reported completed incident is current even when described in past tense
+(for example, 'Two missiles have struck Qeshm Island' or 'The missile strike on
+Qeshm Island hit a launcher'). Historical means explicitly past background or
+retrospective events, not simply an incident that has already happened.
 Do not supply coordinates, confidence percentages, or facts absent from the message.
 """
 
@@ -91,7 +101,17 @@ class OpenAIExtractor:
         instructions = INSTRUCTIONS
         if published_at is not None:
             instructions += '\nReport publication timestamp: ' + published_at
-        return validate_extraction(self.request(text, SCHEMA, instructions), text)
+        data = self.request(text, SCHEMA, instructions)
+        try:
+            return validate_extraction(data, text)
+        except ValueError:
+            # Regenerate once from the original source; never accept or repair
+            # unsupported quotes by weakening the evidence checks.
+            instructions += ('\nThe previous extraction failed validation. Regenerate from the original '
+                             'message. Every event evidence must be an exact contiguous source quote '
+                             'containing every associated place evidence and mention. Use a larger '
+                             'source quote for event evidence when necessary; never paraphrase evidence.')
+            return validate_extraction(self.request(text, SCHEMA, instructions), text)
 
     def request(self, text, schema, instructions):
         payload = {"model": self.model, "store": False,

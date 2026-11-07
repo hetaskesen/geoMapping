@@ -76,6 +76,15 @@ def process_one(db, model, geocode):
                 status = row['location_assessment']['resolution_status']
                 reasons[status] = reasons.get(status, 0) + 1
             detail = ', '.join(f'{key}={value}' for key, value in sorted(reasons.items()))
+            excluded = {}
+            for event in extraction['events']:
+                category = ('denied' if event['assertion'] == 'denied' else
+                            event['time_status'] if event['time_status'] in ('historical', 'planned') else
+                            'no_event_site' if not any(p['role'] == 'event_site' for p in event['places']) else None)
+                if category:
+                    excluded[category] = excluded.get(category, 0) + 1
+            if excluded:
+                detail += ' Excluded: ' + ', '.join(f'{key}={value}' for key, value in sorted(excluded.items()))
             print(f"Location job {job['message_id']}: saved {len(rows)} event locations; "
                   f"{mapped} mapped, {len(rows) - mapped} unresolved; "
                   f"{len(extraction['events'])} extracted events. {detail}", flush=True)
