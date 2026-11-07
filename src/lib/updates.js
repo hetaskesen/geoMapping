@@ -1,0 +1,40 @@
+import { eventMapPoint, locationDisplay, newestFirst } from './locationDisplay.js';
+
+export const UPDATE_SECTIONS = [
+  ['all', 'All updates'], ['mapped', 'On map'], ['review', 'Needs review'],
+  ['general', 'General updates'], ['processing', 'Processing'],
+];
+
+export function updateSection(post) {
+  const events = post.events || [];
+  const job = Array.isArray(post.location_jobs) ? post.location_jobs[0] : post.location_jobs;
+  if (job?.status === 'failed') return 'review';
+  if (!job || job.status === 'queued' || job.status === 'running') return 'processing';
+  const unresolved = events.some(event => {
+    const assessment = event.location_assessment || {};
+    return assessment.assertion === 'uncertain' || assessment.time_status === 'unknown'
+      || (locationDisplay(eventMapPoint(event)).mode === 'unmapped'
+        && assessment.resolution_status !== 'no_geography');
+  });
+  if (unresolved) return 'review';
+  if (events.some(event => locationDisplay(eventMapPoint(event)).mode !== 'unmapped')) return 'mapped';
+  return 'general';
+}
+
+export function groupUpdatesByDay(posts) {
+  const days = new Map();
+  for (const post of [...posts].sort(newestFirst)) {
+    const date = new Date(post.published_at);
+    const valid = Number.isFinite(Date.parse(post.published_at));
+    const key = valid ? `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}` : 'undated';
+    if (!days.has(key)) days.set(key, { key, label: valid
+      ? date.toLocaleDateString(undefined, { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' })
+      : 'Date unavailable', posts: [] });
+    days.get(key).posts.push(post);
+  }
+  return [...days.values()];
+}
+
+export function mergeUpdates(posts) {
+  return [...new Map(posts.map(post => [String(post.id), post])).values()].sort(newestFirst);
+}

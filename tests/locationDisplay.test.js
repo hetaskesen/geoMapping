@@ -8,7 +8,7 @@ const point = assessment => ({ label: 'Reported event', coordinates: [44, 36], a
 test('counts distinguish stored reports, shared positions and unresolved locations', () => {
   assert.deepEqual(locationCounts([point(), point(),
     { coordinates: [null, null] }, { coordinates: [15, 30] }]),
-  { mapped: 3, positions: 2, unresolved: 1 });
+  { mapped: 3, positions: 2, unresolved: 1, messages: 3 });
 });
 
 test('missing and heuristic scores never imply precise site certainty', () => {

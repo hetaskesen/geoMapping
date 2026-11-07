@@ -148,6 +148,26 @@ def validate_saved_run(labels, run):
     return by_id
 
 
+def reusable_results(preview, run, records, model, include_planned):
+    require(preview.get('version') == VERSION, 'Unknown resume preview version')
+    require(preview.get('extraction_model') == run.get('model') and
+            preview.get('resolution_model') == model and
+            preview.get('include_planned') == include_planned, 'Resume model or planned-event policy differs')
+    allowed = {result['message_id'] for result in run['results']}
+    results = {}
+    for result in preview['results']:
+        identifier = result['message_id']
+        require(identifier in allowed and identifier not in results, 'Unknown or duplicate resume ID')
+        record = records[identifier]
+        require(result['text_sha256'] == record['text_sha256'] and
+                result['text'] == record['text'] and result['published_at'] == record['published_at'],
+                'Resume source text/publication differs')
+        if result['status'] == 'ok':
+            validate_preview_result(result)
+        results[identifier] = result
+    return {identifier: result for identifier, result in results.items() if result['status'] == 'ok'}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest='command', required=True)
@@ -158,6 +178,7 @@ def main():
     resolve.add_argument('--gazetteer', default=os.getenv('GEONAMES_DATABASE'))
     resolve.add_argument('--model', default=os.getenv('OPENAI_MODEL'))
     resolve.add_argument('--include-planned', action='store_true')
+    resolve.add_argument('--resume', type=Path, help='Reuse successful rows from a saved preview; retry failures/missing messages')
     publish = commands.add_parser('publish', help='Write resolved rows to one Supabase source; no API requests')
     publish.add_argument('--input', type=Path, required=True)
     publish.add_argument('--source', type=UUID, required=True)
@@ -168,6 +189,8 @@ def main():
             require(not args.output.exists() and args.output.parent.is_dir(), 'Output exists or parent is missing')
             labels, run = load_labels(args.labels), read_json(args.input)
             records = validate_saved_run(labels, run)
+            reuse = reusable_results(read_json(args.resume), run, records, args.model,
+                                     args.include_planned) if args.resume else {}
             preview = {'version': VERSION, 'extraction_model': run.get('model'), 'resolution_model': args.model,
                        'include_planned': args.include_planned, 'created_at': datetime.now(timezone.utc).isoformat(),
                        'results': []}
@@ -176,6 +199,12 @@ def main():
                 write_new(args.output, preview)
                 for captured in run['results']:
                     record = records[captured['message_id']]
+                    if record['message_id'] in reuse:
+                        result = reuse[record['message_id']]
+                        preview['results'].append(result)
+                        save_progress(args.output, preview)
+                        print(f"{record['message_id']}: reused, {len(result['rows'])} rows", flush=True)
+                        continue
                     result = {k: record[k] for k in ('message_id', 'text', 'text_sha256', 'published_at')}
                     result['status'] = 'ok'
                     try:

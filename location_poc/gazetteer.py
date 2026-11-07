@@ -116,20 +116,30 @@ class GeoNamesGeocoder:
                 parts = [possessive[2], possessive[1]]
         rows = self.db.execute("""SELECT DISTINCT p.* FROM places p
             JOIN names n ON p.id = n.place_id WHERE n.name = ? ORDER BY p.id""", (parts[0],)).fetchall()
-        context_ids = None
-        if len(parts) > 1:
-            context_rows = self.db.execute("""SELECT DISTINCT p.country FROM places p
-                JOIN names n ON p.id = n.place_id WHERE n.name = ? AND p.code = 'PCLI'""",
-                (parts[-1],)).fetchall()
-            context_ids = {r["country"] for r in context_rows}
-            if not context_ids:
-                # Unsupported context must not be silently ignored.
-                raise ValueError("GeoNames --context must be a country name in the downloaded data")
+        # Every explicit qualifier constrains the result. Our stored hierarchy
+        # supports countries and ADM1 membership; lower levels must abstain
+        # until their membership codes are available, never widen to a country.
+        contexts = []
+        for qualifier in parts[1:]:
+            context_rows = self.db.execute("""SELECT DISTINCT p.country,p.admin1,p.code FROM places p
+                JOIN names n ON p.id = n.place_id WHERE n.name = ? AND (p.code = 'PCLI' OR p.code = 'ADM1')""",
+                (qualifier,)).fetchall()
+            if not context_rows:
+                bare = re.sub(r'\s+(province|governorate|state|region)$', '', qualifier)
+                if bare != qualifier:
+                    context_rows = self.db.execute("""SELECT DISTINCT p.country,p.admin1,p.code FROM places p
+                        JOIN names n ON p.id = n.place_id WHERE n.name = ? AND p.code = 'ADM1'""",
+                        (bare,)).fetchall()
+            if not context_rows:
+                return []
+            contexts.append(context_rows)
         results = []
         for row in rows:
             if self.countries and row["country"] not in self.countries:
                 continue
-            if context_ids is not None and row["country"] not in context_ids:
+            if not all(any(row['country'] == parent['country'] and
+                           (parent['code'] == 'PCLI' or row['admin1'] == parent['admin1'])
+                           for parent in parents) for parents in contexts):
                 continue
             results.append({"display_name": f'{row["name"]}, {row["country"]}',
                             "latitude": row["latitude"], "longitude": row["longitude"],

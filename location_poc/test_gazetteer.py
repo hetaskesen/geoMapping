@@ -6,7 +6,7 @@ import unittest
 from unittest.mock import patch
 import zipfile
 
-from location_poc.gazetteer import GeoNamesGeocoder, build_database, import_country, main, normalize
+from location_poc.gazetteer import GeoNamesGeocoder, build_database, import_country, initialize, main, normalize
 from location_poc.context import check_parent_context
 
 
@@ -77,8 +77,7 @@ class GazetteerTests(unittest.TestCase):
             self.assertEqual(geocoder("King's Island")[0]['geonames_id'], 4)
             self.assertEqual(geocoder("Iraq's Unknown"), [])
             self.assertEqual(geocoder("Unknown"), [])
-            with self.assertRaises(ValueError):
-                geocoder("Example, unsupported-context")
+            self.assertEqual(geocoder("Example, unsupported-context"), [])
             geocoder.close()
             geocoder = GeoNamesGeocoder(path, "sy")
             self.assertEqual(geocoder("Example")[0]["country_code"], "SY")
@@ -88,6 +87,33 @@ class GazetteerTests(unittest.TestCase):
     def test_diacritic_normalization(self):
         self.assertEqual(normalize("İstanbul"), "istanbul")
         self.assertEqual(normalize(" Rimêlan "), "rimelan")
+
+    def test_country_and_administrative_qualifiers_are_all_enforced(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'places.sqlite3'
+            with sqlite3.connect(path) as db:
+                initialize(db)
+                for identifier, name, code, country, admin1 in [
+                        (1, 'Tallu', 'PPL', 'IQ', '21'),
+                        (2, 'Tallu', 'PPL', 'IQ', '11'),
+                        (3, 'Tallu', 'PPL', 'SY', '01'),
+                        (4, 'Halabja', 'ADM1', 'IQ', '21'),
+                        (5, 'Iraq', 'PCLI', 'IQ', ''),
+                        (6, 'Syria', 'PCLI', 'SY', ''),
+                        (7, 'Local District', 'ADM2', 'IQ', '21')]:
+                    db.execute('insert into places values (?,?,?,?,?,?,?,?)',
+                               (identifier, name, 1, 2, 'A' if code.startswith(('ADM', 'PCLI')) else 'P',
+                                code, country, admin1))
+                    db.execute('insert into names values (?,?)', (normalize(name), identifier))
+            geocoder = GeoNamesGeocoder(path)
+            try:
+                for query in ('Tallu, Halabja', 'Tallu, Halabja Province', 'Tallu, Halabja Governorate, Iraq'):
+                    self.assertEqual([c['geonames_id'] for c in geocoder(query)], [1])
+                self.assertEqual(geocoder('Tallu, Halabja, Syria'), [])
+                self.assertEqual(geocoder('Tallu, Local District, Iraq'), [])
+                self.assertEqual(geocoder('Tallu, Unknown Province, Iraq'), [])
+            finally:
+                geocoder.close()
 
     def test_explicit_parent_rejects_wrong_country(self):
         wrong = {"country_code": "TR", "coordinates": [1, 2]}

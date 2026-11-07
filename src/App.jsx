@@ -1,6 +1,7 @@
 import TelegramConnection from './TelegramConnection.jsx';
 import TelegramMessages from './TelegramMessages.jsx';
-import { useEffect, useRef, useState } from 'react';
+import UpdatesPanel from './UpdatesPanel.jsx';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import './App.css';
 import MapGraphic from './MapGraphic.jsx';
 import { eventMapPoint, locationCounts } from './lib/locationDisplay.js';
@@ -305,10 +306,17 @@ function Workspace({ notify, plan }) {
   const [showHelp, setShowHelp] = useState(false);
   const [showSharing, setShowSharing] = useState(false);
   const [sourceError, setSourceError] = useState('');
+  const [focusRequest, setFocusRequest] = useState(null);
+  const points = useMemo(() => events.map(event => ({ ...eventMapPoint(event),
+    sourceTitle: sources.find(source => source.id === event.messages?.source_id)?.title })), [events, sources]);
   const source = sources.find(item => item.id === selectedId);
   useEffect(() => {
     let active = true;
+    let pending = false;
+    let firstLoad = true;
     const load = async () => {
+      if (pending) return;
+      pending = true;
       setLoading(true); setLoadError('');
       try {
         const { data: savedMaps, error: mapError } = await supabase.from('maps').select('id,name').order('created_at');
@@ -323,7 +331,7 @@ function Workspace({ notify, plan }) {
             // Page through events; do not silently truncate at the API row limit.
             for (let offset = 0; ; offset += 500) {
               const { data: batch, error: eventError } = await supabase.from('events')
-                .select('*,messages!inner(source_id,url,published_at)')
+                .select('*,messages!inner(source_id,text,url,published_at)')
                 .in('messages.source_id', data.map(item => item.id)).order('id').range(offset, offset + 499);
               if (eventError) throw eventError;
               savedEvents.push(...batch);
@@ -332,14 +340,18 @@ function Workspace({ notify, plan }) {
           }
         }
         if (active) {
-          setMaps(savedMaps); setMapId(current?.id || null); setName(current?.name || 'My event map');
-          setSources(savedSources); setEvents(savedEvents);
+          setMaps(savedMaps); setMapId(current?.id || null);
+          if (firstLoad) setName(current?.name || 'My event map');
+          firstLoad = false;
+          setSources(previous => JSON.stringify(previous) === JSON.stringify(savedSources) ? previous : savedSources);
+          setEvents(previous => JSON.stringify(previous) === JSON.stringify(savedEvents) ? previous : savedEvents);
         }
       } catch (error) { if (active) setLoadError(error.message); }
-      finally { if (active) setLoading(false); }
+      finally { pending = false; if (active) setLoading(false); }
     };
     load();
-    return () => { active = false; };
+    const timer = setInterval(() => { if (!document.hidden) load(); }, 15000);
+    return () => { active = false; clearInterval(timer); };
   }, [mapId, reload]);
   const createMap = async () => {
     if (busy) return;
@@ -398,12 +410,11 @@ function Workspace({ notify, plan }) {
   if (loading && !mapId) return <main className="gate section-wrap" role="status">Loading your maps and sources…</main>;
   if (loadError) return <main className="gate section-wrap"><p role="alert">{loadError}</p><button className="button" onClick={() => setReload(value => value + 1)}>Retry</button></main>;
   if (!mapId) return <main className="gate section-wrap"><h1>Create your first map.</h1><p>Your map and sources will be saved to your account.</p><button className="button" disabled={busy} onClick={createMap}>{busy ? 'Creating…' : 'Create map'}</button></main>;
-  const points = events.map(eventMapPoint);
   const counts = locationCounts(points);
   return <main className={`workspace ${collapsed ? 'collapsed' : ''}`}>
     <aside className="workspace-sidebar">
       <div className="workspace-title"><span className="eyebrow">YOUR WORKSPACE</span><label className="sr-only" htmlFor="map-name">Map name</label><input id="map-name" value={name} onChange={e => setName(e.target.value)} onBlur={saveMapName} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }} maxLength={70} /><span className="muted">Map and sources saved to your account</span></div>
-      {maps.length > 1 && <label>Map<select value={mapId} onChange={e => { setSelectedId(null); setMapId(e.target.value); }}>{maps.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>}
+      {maps.length > 1 && <label>Map<select value={mapId} onChange={e => { setSelectedId(null); setFocusRequest(null); setMapId(e.target.value); }}>{maps.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>}
       <TelegramConnection onConnectedChange={setTelegramConnected} />
       <div className="source-heading"><h3>Your sources</h3><span>{sources.length} / {sourceLimit === Infinity ? '∞' : sourceLimit}</span></div>
       <div className="source-list">{sources.map((item, index) => <button key={item.id} className={`source-item ${selectedId === item.id ? 'selected' : ''}`} onClick={() => setSelectedId(item.id)}><span className="source-number">{String(index + 1).padStart(2, '0')}</span><span><strong>{item.title}</strong><small>{item.status === 'imported' ? 'Imported' : item.status === 'failed' ? 'Import failed' : 'Awaiting collection'}</small></span></button>)}</div>
@@ -414,10 +425,13 @@ function Workspace({ notify, plan }) {
     </aside>
     <section className="map-workspace" aria-label="Map workspace">
       <div className="map-toolbar"><button className="icon-button" aria-label={collapsed ? 'Expand sources' : 'Collapse sources'} onClick={() => setCollapsed(!collapsed)}><Icon name="layers" /></button><div className="map-breadcrumb">My maps <span>/</span><strong>{name || 'Untitled map'}</strong></div><button className="tutorial-button" onClick={() => setShowHelp(!showHelp)}>ⓘ Tutorial</button><button className="button outline small" disabled={!canShare} title={canShare ? 'Share your map' : 'Sharing requires Individual or Business Premium'} onClick={() => { if (canShare) setShowSharing(true); }}>{canShare ? 'Share map' : 'Sharing · Premium only'}</button></div>
-      <div className="map-canvas"><MapGraphic interactive points={points} /><div className="map-status">{counts.mapped} mapped · {counts.positions} locations · {counts.unresolved} unresolved <button onClick={() => setReload(value => value + 1)}>Refresh</button></div>
+      <div className="workspace-content"><div className="map-canvas"><MapGraphic key={mapId} interactive points={points} focusRequest={focusRequest} /><div className="map-status">{counts.messages} messages on map · {counts.positions} locations <button onClick={() => setReload(value => value + 1)}>Refresh</button></div>
         {!events.length && <div className="event-empty map-empty-summary"><Icon name="map" size={30} /><h2>{sources.length ? 'Your sources are saved.' : 'Start with sources you trust.'}</h2><p>{sources.length ? 'No event locations yet. Select a source to check import and location processing progress.' : 'Connect your Telegram account in the sidebar, then add a channel to import messages.'}</p>{!sources.length && <button className="button small" disabled={!telegramConnected} onClick={() => { setSourceError(''); setAdding(true); }}>Add your first Telegram source <Icon name="plus" size={16} /></button>}</div>}
         {source && <div className="place-card"><button className="place-close" aria-label="Close source details" onClick={() => setSelectedId(null)}><Icon name="close" size={16} /></button><span className="eyebrow">SELECTED SOURCE</span><h3>{source.title}</h3><a className="source-url" href={source.url} target="_blank" rel="noreferrer">Open source ↗</a><TelegramMessages key={source.id} sourceId={source.id} /><button className="reset-button" disabled={busy} onClick={() => removeSource(source.id)}>Remove source</button></div>}
 
+      </div>
+      <UpdatesPanel key={`${mapId}:${sources.map(source => source.id).sort().join(',')}`} sources={sources} refreshKey={reload}
+        onRefresh={() => setReload(value => value + 1)} onShowLocation={point => setFocusRequest({ point })} />
       </div>
     </section>
     {showHelp && <div className="help-panel"><button className="place-close" aria-label="Close tutorial" onClick={() => setShowHelp(false)}><Icon name="close" /></button><span className="eyebrow">FROM SOURCES TO EVENTS</span><h2>Choose your sources.</h2><ol><li>Name the map for the region or issue you follow.</li><li>Add links to Telegram channels or groups you have decided to trust.</li><li>Connect Telegram in the sidebar, then add a channel and choose how many days of messages to import. You can review the imported posts in source details.</li><li>Premium users will be able to create share links. Visitors see the latest update at link creation; signing up for free unlocks later updates.</li></ol><p className="muted">Your map and sources are saved to your account. Imports use your connected Telegram account. The Telegram and location workers process imported reports. Use Refresh to load the latest event locations. Sharing is available on Premium plans. Reports will not be independently verified.</p><button className="button small" onClick={() => setShowHelp(false)}>Got it <Icon name="arrow" size={16} /></button></div>}

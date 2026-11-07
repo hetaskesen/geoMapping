@@ -18,22 +18,55 @@ export function validArea(geometry) {
 export function eventMapPoint(event) {
   return { coordinates: [event.longitude, event.latitude], label: event.title,
     color: 'primary', assessment: event.location_assessment,
+    eventId: event.id, messageId: event.message_id, sourceId: event.messages?.source_id,
+    text: event.messages?.text,
     sourceUrl: event.messages?.url || event.source_url,
     reportedAt: event.messages?.published_at || event.reported_at };
 }
 
+export function newestFirst(left, right) {
+  const timestamp = item => {
+    const parsed = Date.parse(item.published_at || item.reportedAt);
+    return Number.isFinite(parsed) ? parsed : -Infinity;
+  };
+  const a = timestamp(left), b = timestamp(right);
+  if (a !== b) return a < b ? 1 : -1;
+  return String(right.id ?? right.messageId ?? '').localeCompare(String(left.id ?? left.messageId ?? ''), undefined, { numeric: true });
+}
+
+export function groupMapReports(points, threshold = DEFAULT_LOCATION_THRESHOLD) {
+  const groups = new Map();
+  points.forEach((point, index) => {
+    const display = locationDisplay(point, threshold);
+    if (display.mode !== 'point' && display.mode !== 'uncertain') return;
+    const key = JSON.stringify(point.coordinates);
+    if (!groups.has(key)) groups.set(key, { key, coordinates: point.coordinates, reports: new Map(), uncertain: false });
+    const group = groups.get(key);
+    group.uncertain ||= display.mode === 'uncertain';
+    const reportId = String(point.messageId ?? point.sourceUrl ?? point.eventId ?? `point-${index}`);
+    if (!group.reports.has(reportId)) group.reports.set(reportId, { ...point, descriptions: [], labels: [] });
+    const report = group.reports.get(reportId);
+    if (!report.descriptions.includes(display.description)) report.descriptions.push(display.description);
+    if (!report.labels.includes(point.label)) report.labels.push(point.label);
+  });
+  return [...groups.values()].map(group => ({ ...group, reports: [...group.reports.values()].sort(newestFirst) }));
+}
+
 export function locationCounts(points) {
-  const counts = { mapped: 0, unresolved: 0, positions: 0 };
+  const counts = { mapped: 0, unresolved: 0, positions: 0, messages: 0 };
   const positions = new Set();
-  for (const point of points) {
+  const messages = new Set();
+  points.forEach((point, index) => {
     const display = locationDisplay(point);
     if (display.mode === 'unmapped') counts.unresolved++;
     else {
       counts.mapped++;
       positions.add(JSON.stringify(display.area || point.coordinates));
+      messages.add(String(point.messageId ?? point.sourceUrl ?? point.eventId ?? `point-${index}`));
     }
-  }
+  });
   counts.positions = positions.size;
+  counts.messages = messages.size;
   return counts;
 }
 

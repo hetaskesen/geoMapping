@@ -1,12 +1,16 @@
 import copy
 from datetime import datetime
+import json
+from pathlib import Path
+import tempfile
 import unittest
-from unittest.mock import MagicMock, Mock
+from unittest.mock import MagicMock, Mock, patch
 from uuid import uuid4
 
 from location_poc.evaluate import load_labels
 from location_poc.map_run import (prepare_semantic_rows, preview_summary,
-                                  publish_one, validate_preview_result, validate_saved_run)
+                                  publish_one, reusable_results, main, VERSION,
+                                  validate_preview_result, validate_saved_run)
 
 
 class SavedMapTests(unittest.TestCase):
@@ -144,6 +148,36 @@ class SavedMapTests(unittest.TestCase):
         self.assertEqual(counts['mapped_reports'], 2)
         self.assertEqual(counts['distinct_positions'], 1)
         self.assertEqual(counts['unmapped_reports'], 1)
+
+    def test_resume_only_resolves_failed_messages_and_preserves_successful_rows(self):
+        labels = load_labels()
+        run = {'engine': 'semantic', 'model': 'test', 'benchmark_version': labels['version'],
+               'results': [{'message_id': identifier, 'status': 'ok',
+                            'text_sha256': self.records[identifier]['text_sha256'],
+                            'prediction': self.records[identifier]['expected']} for identifier in (224832, 224858)]}
+        failed = {k: self.records[224858][k] for k in ('message_id', 'text', 'text_sha256', 'published_at')}
+        failed.update(status='error', error='unsupported context')
+        preview = {'version': VERSION, 'extraction_model': 'test', 'resolution_model': 'test',
+                   'include_planned': False, 'results': [self.preview_result(), failed]}
+        self.assertEqual(set(reusable_results(preview, run, self.records, 'test', False)), {224832})
+        with self.assertRaisesRegex(ValueError, 'policy differs'):
+            reusable_results(preview, run, self.records, 'different', False)
+        with tempfile.TemporaryDirectory() as directory:
+            capture, previous, output = [Path(directory) / name for name in ('capture.json', 'previous.json', 'output.json')]
+            capture.write_text(json.dumps(run))
+            previous.write_text(json.dumps(preview))
+            with patch('sys.argv', ['map_run', 'resolve', '--input', str(capture), '--resume', str(previous),
+                                   '--output', str(output), '--model', 'test', '--gazetteer', 'test.sqlite3']), \
+                    patch('location_poc.map_run.GeoNamesGeocoder'), \
+                    patch('location_poc.map_run.OpenAIExtractor'), \
+                    patch('location_poc.map_run.prepare_semantic_rows', return_value=[]) as resolve, \
+                    patch('builtins.print'):
+                main()
+            resolve.assert_called_once()
+            self.assertEqual(resolve.call_args.args[0]['message_id'], 224858)
+            saved = json.loads(output.read_text())
+            self.assertEqual(saved['results'][0], preview['results'][0])
+            self.assertEqual(saved['results'][1]['status'], 'ok')
 
 
 if __name__ == '__main__':
