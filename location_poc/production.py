@@ -42,11 +42,13 @@ def prepare_events(message, extraction, geocode, model):
             if place['role'] != 'event_site':
                 continue
             candidates = geocode(place['mention'])
+            compatible = [candidate for candidate in candidates if candidate_compatible(place, candidate)]
             # Preserve ambiguity; don't hide a truncation and choose from an
             # arbitrary first page. Overly broad searches remain unresolved.
-            usable = candidates if len(candidates) <= 25 else []
+            usable = compatible if len(compatible) <= 25 else []
             sites.append({'event_index': ei, 'place_index': pi, 'place': place,
-                          'candidates': usable, 'candidate_count': len(candidates)})
+                          'candidates': usable, 'candidate_count': len(candidates),
+                          'compatible_candidate_count': len(compatible)})
     selections = {}
     resolvable = [site for site in sites if site['candidates']]
     if resolvable:
@@ -96,6 +98,12 @@ def prepare_events(message, extraction, geocode, model):
                       'mention': place['mention'], 'evidence': place['evidence'],
                       'assertion': event['assertion'], 'time_status': event['time_status'],
                       'candidate_count': site['candidate_count'],
+                      'compatible_candidate_count': site['compatible_candidate_count'],
+                      'resolution_status': ('selected' if candidate else
+                          'no_candidates' if not site['candidate_count'] else
+                          'incompatible_type' if not site['compatible_candidate_count'] else
+                          'too_many_candidates' if site['compatible_candidate_count'] > 25 else
+                          'not_selected'),
                       'geonames_id': candidate['geonames_id'] if candidate else None,
                       'source_url': candidate['source_url'] if candidate else None,
                       'candidates': [{k: c.get(k) for k in ('geonames_id', 'display_name', 'country_code', 'feature_code', 'source_url')}

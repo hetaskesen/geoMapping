@@ -70,7 +70,7 @@ the [official structured-output documentation](https://developers.openai.com/api
   coordinates. `near Duhok` cannot become an exact point for Duhok.
 - The model can choose only IDs supplied for that mention. Quoted evidence must
   occur in the original message. These checks do not establish semantic accuracy.
-- Searches with more than 25 candidates remain unresolved instead of selecting
+- Searches with more than 25 type-compatible candidates remain unresolved instead of selecting
   from an arbitrary truncated list. Feature-type conflicts also remain unresolved.
 - Explicitly denied, historical, and planned events are excluded from the current
   event map. Unknown timing and uncertain assertions remain visibly flagged.
@@ -83,6 +83,25 @@ the [official structured-output documentation](https://developers.openai.com/api
 - Attribution: [GeoNames, CC BY 4.0](https://www.geonames.org/).
 
 ## Recovery and updates
+
+After a resolver update, reprocess a source using its `sources.id` UUID:
+
+```sh
+python scripts/location_worker.py --reprocess-source SOURCE_UUID --limit 100
+```
+
+Run this in the existing worker environment after stopping the running worker
+(otherwise its advisory lock causes the finite command to skip). Then restart
+the regular worker to finish any queued work. This requeues completed and failed
+jobs for that source and makes new extraction requests. The processing limit
+applies to the whole due queue, so other queued sources may run first.
+
+Logs distinguish extracted events, mapped rows, and unresolved rows, with
+resolution reasons. A saved row can have null coordinates and produce no dot.
+Multiple reports can also occupy the same point. The map status shows mapped
+reports, distinct locations, and unresolved rows; expand the location review list
+to inspect each report. A completed job producing zero rows can mean no events
+were extracted, or every extracted event lacked an eligible current event site.
 
 The shared service supervises two child processes. If one exits, only that child
 restarts with bounded backoff; the other continues. On service shutdown, both

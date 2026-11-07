@@ -22,6 +22,21 @@ export function eventMapPoint(event) {
     reportedAt: event.messages?.published_at || event.reported_at };
 }
 
+export function locationCounts(points) {
+  const counts = { mapped: 0, unresolved: 0, positions: 0 };
+  const positions = new Set();
+  for (const point of points) {
+    const display = locationDisplay(point);
+    if (display.mode === 'unmapped') counts.unresolved++;
+    else {
+      counts.mapped++;
+      positions.add(JSON.stringify(display.area || point.coordinates));
+    }
+  }
+  counts.positions = positions.size;
+  return counts;
+}
+
 export function locationDisplay(point, threshold = DEFAULT_LOCATION_THRESHOLD) {
   const assessment = point.assessment || {};
   const percent = Number.isFinite(assessment.percent) && assessment.percent >= 0

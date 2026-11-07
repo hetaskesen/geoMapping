@@ -1,9 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { eventMapPoint, geographicBounds, locationDisplay } from '../src/lib/locationDisplay.js';
+import { eventMapPoint, geographicBounds, locationDisplay, locationCounts } from '../src/lib/locationDisplay.js';
 
 const boundary = { type: 'Polygon', coordinates: [[[43, 35], [44, 35], [44, 36], [43, 35]]] };
 const point = assessment => ({ label: 'Reported event', coordinates: [44, 36], assessment });
+
+test('counts distinguish stored reports, shared positions and unresolved locations', () => {
+  assert.deepEqual(locationCounts([point(), point(),
+    { coordinates: [null, null] }, { coordinates: [15, 30] }]),
+  { mapped: 3, positions: 2, unresolved: 1 });
+});
 
 test('missing and heuristic scores never imply precise site certainty', () => {
   for (const assessment of [undefined, { percent: 99, calibrated: false, precision: 'site' }]) {

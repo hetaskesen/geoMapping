@@ -6,7 +6,7 @@ from urllib.error import URLError
 from uuid import uuid4
 
 from location_poc.production import prepare_events
-from scripts.location_worker import ConfigurationRejected, process_one, run
+from scripts.location_worker import ConfigurationRejected, process_one, requeue_source, run
 
 
 TEXT = 'Explosion in Erbil, Iraq.'
@@ -36,6 +36,24 @@ class ResolverTests(unittest.TestCase):
         self.assertEqual(row['location_assessment']['precision'], 'city')
         self.assertIsNone(row['location_assessment']['percent'])
         self.assertFalse(row['location_assessment']['calibrated'])
+
+    def test_unrelated_place_types_do_not_exhaust_candidate_limit(self):
+        candidates = [CANDIDATE] + [dict(CANDIDATE, geonames_id=i + 2,
+                      feature_class='S', feature_code='BLDG') for i in range(30)]
+        resolver = model()
+        row = prepare_events({'text': TEXT}, extraction(), lambda _: candidates, resolver)[0]
+        self.assertEqual(row['latitude'], CANDIDATE['latitude'])
+        assessment = row['location_assessment']
+        self.assertEqual(assessment['candidate_count'], 31)
+        self.assertEqual(assessment['compatible_candidate_count'], 1)
+        self.assertEqual(assessment['resolution_status'], 'selected')
+
+    def test_unresolved_reasons_distinguish_missing_type_and_ambiguity(self):
+        for candidates, reason in [([], 'no_candidates'),
+                ([dict(CANDIDATE, feature_code='BLDG')], 'incompatible_type'),
+                ([dict(CANDIDATE, geonames_id=i) for i in range(26)], 'too_many_candidates')]:
+            row = prepare_events({'text': TEXT}, extraction(), lambda _: candidates, model())[0]
+            self.assertEqual(row['location_assessment']['resolution_status'], reason)
 
     def test_origins_denials_historical_and_planned_events_cannot_generate_pins(self):
         for field, value in [('assertion', 'denied'), ('time_status', 'historical'), ('time_status', 'planned')]:
@@ -76,6 +94,16 @@ class ResolverTests(unittest.TestCase):
 
 
 class ConfigurationTests(unittest.TestCase):
+    def test_reprocessing_is_scoped_to_source_and_finished_jobs(self):
+        db = Mock()
+        source = uuid4()
+        db.execute.return_value.rowcount = 7
+        self.assertEqual(requeue_source(db, source), 7)
+        query, params = db.execute.call_args.args
+        self.assertEqual(params, (source,))
+        self.assertIn('m.source_id=%s', query)
+        self.assertIn("j.status in ('completed','failed')", query)
+
     def test_configuration_rejection_pauses_instead_of_failing_more_queued_messages(self):
         db = Mock()
         db.execute.return_value.fetchone.return_value = {'acquired': True}

@@ -9,6 +9,7 @@ import sys
 import time
 from urllib.parse import urlparse
 from urllib.error import URLError
+from uuid import UUID
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from location_poc.gazetteer import GeoNamesGeocoder, build_database
@@ -21,6 +22,13 @@ MAX_ATTEMPTS = 5
 
 class ConfigurationRejected(RuntimeError):
     pass
+
+
+def requeue_source(db, source_id):
+    return db.execute("""update public.location_jobs j set status='queued', attempts=0,
+        revision=revision+1, next_attempt_at=now(), error=null, updated_at=now()
+        from public.messages m where m.id=j.message_id and m.source_id=%s
+        and j.status in ('completed','failed')""", (source_id,)).rowcount
 
 
 def complete_job(db, job, rows):
@@ -61,7 +69,18 @@ def process_one(db, model, geocode):
             raise ValueError('Extraction exceeds event limit')
         rows = prepare_events(job, extraction, geocode, model)
         saved = complete_job(db, job, rows)
-        print(f"Location job {job['message_id']}: {'saved ' + str(len(rows)) + ' event locations' if saved else 'superseded by edit/deletion'}.", flush=True)
+        if saved:
+            mapped = sum(row['latitude'] is not None and row['longitude'] is not None for row in rows)
+            reasons = {}
+            for row in rows:
+                status = row['location_assessment']['resolution_status']
+                reasons[status] = reasons.get(status, 0) + 1
+            detail = ', '.join(f'{key}={value}' for key, value in sorted(reasons.items()))
+            print(f"Location job {job['message_id']}: saved {len(rows)} event locations; "
+                  f"{mapped} mapped, {len(rows) - mapped} unresolved; "
+                  f"{len(extraction['events'])} extracted events. {detail}", flush=True)
+        else:
+            print(f"Location job {job['message_id']}: superseded by edit/deletion.", flush=True)
     except (ValueError, OSError, URLError) as error:
         temporary = isinstance(error, (OSError, URLError)) or (
             isinstance(error, ExtractionAPIError) and (error.status == 429 or error.status >= 500))
@@ -73,7 +92,9 @@ def process_one(db, model, geocode):
             next_attempt_at=now()+(%s * interval '1 second'),updated_at=now()
             where message_id=%s and revision=%s and status='running'""",
                    ('queued' if retry else 'failed', reason, delay, job['message_id'], job['revision']))
-        print(f"Location job {job['message_id']}: {reason} ({type(error).__name__})", flush=True)
+        # Validation errors contain our diagnostic messages, not API request bodies.
+        detail = f': {error}' if isinstance(error, ValueError) else ''
+        print(f"Location job {job['message_id']}: {reason} ({type(error).__name__}{detail})", flush=True)
         if isinstance(error, ExtractionAPIError) and error.status in (400, 401, 403, 404):
             # Stop instead of failing the entire backlog with a broken key/model.
             raise ConfigurationRejected('Extraction API configuration rejected; correct the key/model before restarting.') from None
@@ -109,6 +130,9 @@ def run(args):
                     announced = True
                 time.sleep(5)
             db.execute("update public.location_jobs set status='queued' where status='running'")
+            if getattr(args, 'reprocess_source', None):
+                count = requeue_source(db, args.reprocess_source)
+                print(f'Requeued {count} location jobs for source {args.reprocess_source}.', flush=True)
             print('Location worker ready; geographic attribution: GeoNames CC BY 4.0.', flush=True)
             processed = 0
             while True:
@@ -144,6 +168,8 @@ if __name__ == '__main__':
     parser.add_argument('--bootstrap-gazetteer', action='store_true', help='Download worldwide data if the database is missing')
     parser.add_argument('--once', action='store_true', help='Process at most one due message')
     parser.add_argument('--limit', type=int, help='Process at most this many due messages and exit')
+    parser.add_argument('--reprocess-source', type=UUID,
+                        help='Requeue completed/failed jobs for one source UUID (makes new extraction requests)')
     args = parser.parse_args()
     if args.limit is not None and args.limit < 1:
         parser.error('--limit must be positive')
