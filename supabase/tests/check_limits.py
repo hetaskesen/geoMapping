@@ -73,7 +73,7 @@ with tempfile.TemporaryDirectory(prefix='geomapper-quota-') as directory:
                     delete from auth.users where id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
                 """)
                 print('Public update upgrade cleanup: passed')
-        for file in ['ownership.sql', 'limits.sql', 'telegram_imports.sql', 'government_imports.sql']:
+        for file in ['ownership.sql', 'limits.sql', 'telegram_imports.sql', 'government_imports.sql', 'public_location_retries.sql']:
             sql((ROOT / 'supabase/tests' / file).read_text())
             print(f'{file}: passed')
         if args.telegram:

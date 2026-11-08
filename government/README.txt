@@ -9,10 +9,13 @@ State-specific sources can be added later; the current geography is United State
 
 Activation
 ----------
-Apply all migrations in order, including
+Stop the existing worker during an upgrade, then apply all migrations in order, including
 supabase/migrations/20261108000000_public_updates.sql. This follow-up removes the
 retired local feed's imported messages/events, replaces its provider inventory,
-and converts existing subscriptions to the three nationwide topics. Historical
+and converts existing subscriptions to the three nationwide topics. Also apply
+supabase/migrations/20261108010000_public_update_location_retries.sql. It requeues
+failed public location jobs and incomplete imports; jobs must actually process
+before they count as successful. Historical
 migrations remain unchanged so existing installations can upgrade safely.
 
 Install scripts/telegram-worker-requirements.txt and restart the existing
@@ -31,7 +34,8 @@ Collection
 ----------
 The registry is government/public_sources.json. Matching provider labels/URLs are
 seeded by the migration. Searches use the last 30 publication days, newest first,
-with a maximum of three pages of 20 notices per topic per check. Daily checks run
+and follows pagination to completion, requesting 100 notices per page. There is
+no default three-page cutoff. Daily checks run
 while the worker is running; failures retry after one hour. The source panel shows
 individual topic status, limits and incomplete text retrieval. Feed counts may
 overlap. These keyword searches do not establish exhaustive topic coverage.
@@ -56,9 +60,26 @@ agency headquarters must not be substituted for project sites. Reports without
 usable project geography remain in Daily updates; national policy does not get
 an invented map point. Proposed activities are visibly identified.
 
+Public extraction uses numbered passages and word spans. The model returns
+references; code copies names and evidence from the original text, then applies
+strict validation. It does not ask the model to retype long evidence quotations.
+Invalid references regenerate up to three times; validation and temporary service
+errors retry durably up to five worker attempts. Exhausted failures stay visible,
+not relabeled as successful "no location" results. Unresolved geography remains a
+separate valid outcome. Explicit adjacent state qualifiers and EIS record headers
+narrow public geographic lookups; unrelated agency addresses do not supply context.
+
+After deploying the corrected worker and applying the retry migration, queued
+failures process automatically. The source panel's "Retry failed location jobs"
+button also retries failures without reimporting or changing successful jobs.
+New errors retain specific diagnostics. Verify the actual source's queued,
+running and failed counts after replay; local tests do not establish that the
+deployed dataset has finished processing or that external services cannot fail.
+
 Checks
 ------
 python -m unittest government.test_collect scripts.test_combined_worker -v
+python -m unittest location_poc.test_public_extraction location_poc.test_us_context -v
 python supabase/tests/check_limits.py --government
 npm test
 npm run build

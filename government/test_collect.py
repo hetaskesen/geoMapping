@@ -44,7 +44,7 @@ class CollectionTests(unittest.TestCase):
             self.assertNotIn('counties', provider)
 
     def test_full_text_provenance_and_bounded_date_filtered_pagination(self):
-        api = API([{'results': [notice()], 'next_page_url': 'next'},
+        api = API([{'results': [notice()], 'next_page_url': 'https://www.federalregister.gov/api/v1/documents.json?page=2'},
                    {'results': [notice(), notice('2026-99999', publication_date='2020-01-01')]}])
         result = collect(PROVIDERS['infrastructure'], api, date(2026, 10, 1), date(2026, 11, 8))
         self.assertEqual(len(result.documents), 1)
@@ -66,7 +66,7 @@ class CollectionTests(unittest.TestCase):
         self.assertIn('grant opportunity', result.documents[0]['text'])
 
     def test_limit_is_visible_and_invalid_or_untrusted_notices_are_not_imported(self):
-        api = API([{'results': [notice(publication_date='invalid'), notice(html_url='https://evil.test/'), notice()], 'next_page_url': 'next'}])
+        api = API([{'results': [notice(publication_date='invalid'), notice(html_url='https://evil.test/'), notice()], 'next_page_url': 'https://www.federalregister.gov/api/v1/documents.json?page=2'}])
         result = collect(PROVIDERS['funding'], api, date(2026, 10, 1), date(2026, 11, 8), max_pages=1)
         self.assertEqual(len(result.documents), 1)
         self.assertEqual(result.status, 'partial')
@@ -81,6 +81,21 @@ class CollectionTests(unittest.TestCase):
         entry = notice(title='Definitions of small organizations', abstract='Administrative reporting requirements.')
         result = collect(PROVIDERS['infrastructure'], API([{'results': [entry]}]), date(2026, 10, 1), date(2026, 11, 8))
         self.assertEqual(result.documents, [])
+
+    def test_default_collection_continues_beyond_the_previous_three_page_cap(self):
+        pages = [{'results': [notice(f'2026-{number}')], 'total_pages': 5}
+                 for number in range(1, 6)]
+        result = collect(PROVIDERS['funding'], API(pages), date(2026, 10, 1), date(2026, 11, 8))
+        self.assertEqual(len(result.documents), 5)
+        self.assertEqual(result.pages, 5)
+        self.assertEqual(result.status, 'completed')
+
+    def test_pagination_does_not_follow_unapproved_hosts(self):
+        api = API([{'results': [notice()], 'next_page_url': 'https://evil.example/next'}])
+        result = collect(PROVIDERS['funding'], api, date(2026, 10, 1), date(2026, 11, 8))
+        self.assertEqual(result.status, 'partial')
+        self.assertEqual(len(result.documents), 1)
+        self.assertFalse(any('evil.example' in url for url in api.calls))
 
     def test_chunking_is_lossless_and_overlapping_feeds_share_storage_ids(self):
         text = 'An infrastructure project.\n' * 2500

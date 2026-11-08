@@ -31,6 +31,21 @@ def model():
 
 
 class ResolverTests(unittest.TestCase):
+    def test_public_notice_uses_explicit_state_before_candidate_cap(self):
+        text = 'EIS No. 20260140, Draft, NOAA, WI,\nProposed Green Bay National Estuarine Research Reserve.'
+        data = {'events': [{'summary': 'EPA announced a draft review.', 'evidence': text,
+            'assertion': 'reported', 'time_status': 'current', 'places': [
+                {'mention': 'Green Bay', 'evidence': text, 'role': 'event_site', 'precision': 'natural_feature'}]}]}
+        candidate = dict(CANDIDATE, display_name='Green Bay, US', country_code='US',
+                         feature_class='H', feature_code='BAY')
+        resolver = model()
+        resolver.request.return_value['selections'][0]['evidence'] = 'Green Bay'
+        lookup = Mock(return_value=[candidate])
+        row = prepare_events({'text': text}, data, lookup, resolver, public_updates=True)[0]
+        lookup.assert_called_once_with('Green Bay, Wisconsin')
+        self.assertEqual(row['location_assessment']['mention'], 'Green Bay')
+        self.assertEqual(row['location_assessment']['resolution_status'], 'selected')
+
     def test_planned_government_activity_can_be_included_with_explicit_note(self):
         data = extraction()
         data['events'][0]['time_status'] = 'planned'
@@ -222,6 +237,18 @@ class WorkerIntegrationTests(unittest.TestCase):
             self.assertEqual(self.job()['attempts'], attempt)
             self.assertEqual(self.job()['status'], 'queued' if attempt < 5 else 'failed')
             self.db.execute('update public.location_jobs set next_attempt_at=now() where message_id=%s', (self.message,))
+
+    def test_public_reference_errors_retry_and_preserve_diagnostic(self):
+        self.db.execute("update public.messages set media_type='public_update' where id=%s", (self.message,))
+        resolver = model()
+        resolver.side_effect = ValueError('Public evidence passage index is out of range')
+        process_one(self.db, resolver, Mock())
+        self.assertEqual(self.job()['status'], 'queued')
+        self.assertIn('Public evidence passage index is out of range', self.job()['error'])
+        self.db.execute('update public.location_jobs set next_attempt_at=now() where message_id=%s', (self.message,))
+        resolver.side_effect = None
+        process_one(self.db, resolver, lambda _: [CANDIDATE])
+        self.assertEqual(self.job()['status'], 'completed')
 
     def test_job_progress_is_owner_scoped_and_browser_cannot_forge_status(self):
         import psycopg

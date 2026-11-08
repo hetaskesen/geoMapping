@@ -156,7 +156,7 @@ def message_rows(source_id, provider, documents):
             yield source_id, -1, ident, day, text, item['url'], raw
 
 
-def collect(provider, client, since, until, max_pages=3, page_size=20):
+def collect(provider, client, since, until, max_pages=None, page_size=100):
     """Fetch bounded, paginated notices and their full HTML when available.
 
     The feeds are keyword searches, not comprehensive project/funding databases.
@@ -170,9 +170,17 @@ def collect(provider, client, since, until, max_pages=3, page_size=20):
               'conditions[publication_date][lte]': until.isoformat(),
               'per_page': page_size, 'order': 'newest'}
     seen = set()
-    for page_number in range(1, max_pages + 1):
+    page_number = 0
+    next_url = provider['api_url'] + '?' + urlencode({**params, 'page': 1}, doseq=True)
+    visited_pages = set()
+    while next_url and (max_pages is None or page_number < max_pages):
+        if next_url in visited_pages or not client.allowed(next_url):
+            result.issues.append('Invalid or repeated pagination link; remaining notices need review.')
+            break
+        visited_pages.add(next_url)
+        page_number += 1
         try:
-            payload = client.json(provider['api_url'] + '?' + urlencode({**params, 'page': page_number}, doseq=True))
+            payload = client.json(next_url)
         except Exception:
             if not result.documents:
                 raise
@@ -225,11 +233,14 @@ def collect(provider, client, since, until, max_pages=3, page_size=20):
             except Exception:
                 result.issues.append('A notice could not be read; coverage is incomplete.')
         has_more = bool(payload.get('next_page_url')) or payload.get('total_pages', 1) > page_number
-        if not has_more:
-            break
-    else:
-        if has_more:
-            result.issues.append('Import limit reached; additional matching notices exist.')
+        if payload.get('next_page_url'):
+            next_url = urljoin(provider['api_url'], payload['next_page_url'])
+        elif has_more:
+            next_url = provider['api_url'] + '?' + urlencode({**params, 'page': page_number + 1}, doseq=True)
+        else:
+            next_url = None
+    if next_url and max_pages is not None and page_number >= max_pages:
+        result.issues.append('Import limit reached; additional matching notices exist.')
     result.issues = list(dict.fromkeys(result.issues))
     if result.issues:
         result.status = 'partial' if result.documents else 'needs_review'

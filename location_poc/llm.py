@@ -110,6 +110,9 @@ class OpenAIExtractor:
             raise ValueError("Set OPENAI_API_KEY in your environment")
 
     def __call__(self, text, published_at=None, date_basis='publication'):
+        if date_basis == 'publication_date':
+            from .public_extraction import extract_public
+            return extract_public(text, self, published_at)
         instructions = INSTRUCTIONS
         if published_at is not None:
             instructions += ('\nSource publication date (storage time is only a sort anchor): '

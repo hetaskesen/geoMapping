@@ -71,10 +71,11 @@ def process_one(db, model, geocode):
         extraction = validate_extraction(model(job['text'], **context), job['text']) if job['text'].strip() else {'events': []}
         if len(extraction['events']) > 30 or sum(len(e['places']) for e in extraction['events']) > 100:
             raise ValueError('Extraction exceeds event limit')
-        rows = prepare_events(job, extraction, geocode, model, include_planned=government)
+        rows = prepare_events(job, extraction, geocode, model, include_planned=government, public_updates=government)
         if government:
             for row in rows:
                 row['location_assessment']['date_basis'] = 'publication_date'
+                row['location_assessment']['extraction_method'] = 'source_indexed_v1'
         saved = complete_job(db, job, rows)
         if saved:
             mapped = sum(row['latitude'] is not None and row['longitude'] is not None for row in rows)
@@ -101,10 +102,15 @@ def process_one(db, model, geocode):
     except (ValueError, OSError, URLError) as error:
         temporary = isinstance(error, (OSError, URLError)) or (
             isinstance(error, ExtractionAPIError) and (error.status == 429 or error.status >= 500))
-        retry = temporary and job['attempts'] < MAX_ATTEMPTS
+        # A public notice with malformed model references is regenerable. It
+        # must not become a permanent failure after a single worker attempt.
+        regenerable = job.get('media_type') == 'public_update' and isinstance(error, ValueError) and not isinstance(error, ExtractionAPIError)
+        retry = (temporary or regenerable) and job['attempts'] < MAX_ATTEMPTS
         delay = max(60 * 2 ** (job['attempts'] - 1), getattr(error, 'retry_after', 0))
         reason = ('Temporary extraction service failure; retry scheduled.' if retry else
                   'Location extraction failed; check worker configuration or source evidence.')
+        if isinstance(error, ValueError):
+            reason = f'{type(error).__name__}: {str(error)[:180]}' + (' Retry scheduled.' if retry else '')
         db.execute("""update public.location_jobs set status=%s,error=%s,
             next_attempt_at=now()+(%s * interval '1 second'),updated_at=now()
             where message_id=%s and revision=%s and status='running'""",

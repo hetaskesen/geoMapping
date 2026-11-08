@@ -48,6 +48,17 @@ export function PublicUpdatesDialog({ sourceId, onSubmit, onClose, busy }) {
 
 export default function GovernmentUpdates({ sourceId, onRefresh }) {
   const [result, setResult] = useState({ jobs: [], error: '', locations: null });
+  const [retrying, setRetrying] = useState(false);
+  const [retryMessage, setRetryMessage] = useState('');
+  const retryLocations = async () => {
+    setRetrying(true); setRetryMessage('');
+    try {
+      const { data, error } = await supabase.rpc('retry_public_update_locations', { target_source: sourceId });
+      if (error) throw error;
+      setRetryMessage(`${data} failed location jobs queued for another attempt.`);
+    } catch (error) { setRetryMessage(error.message); }
+    finally { setRetrying(false); }
+  };
   useEffect(() => {
     let active = true;
     let pending = false;
@@ -76,6 +87,8 @@ export default function GovernmentUpdates({ sourceId, onRefresh }) {
     {result.error && <p role="alert">{result.error}</p>}
     <p role="status">{result.jobs.filter(job => job.checked_at).length} / {providers.length} topic feeds checked. Counts below may overlap when a notice matches multiple topics.</p>
     {result.locations && <p>Location processing: {result.locations.queued} queued · {result.locations.running} processing · {result.locations.completed} processed · {result.locations.failed} failed</p>}
+    {result.locations?.failed > 0 && <button className="button outline small" disabled={retrying} onClick={retryLocations}>{retrying ? 'Queuing retries…' : 'Retry failed location jobs'}</button>}
+    {retryMessage && <p role="status">{retryMessage}</p>}
     <button className="button outline small" disabled={!providers.length} onClick={() => onRefresh([...jobs.keys()])}>Check public updates again</button>
     <p className="muted">Nationwide policies and updates without usable geography stay in Daily updates. Partial imports may omit notices or include only official titles and abstracts.</p>
     <div className="public-source-list" tabIndex={0} aria-label="Sources by topic">{providers.map(provider => {

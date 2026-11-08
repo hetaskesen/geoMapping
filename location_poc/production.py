@@ -41,7 +41,7 @@ def candidate_compatible(place, candidate):
     return False
 
 
-def prepare_events(message, extraction, geocode, model, include_planned=False):
+def prepare_events(message, extraction, geocode, model, include_planned=False, public_updates=False):
     sites = []
     for ei, event in enumerate(extraction['events']):
         if event['assertion'] == 'denied' or event['time_status'] == 'historical' or (
@@ -50,7 +50,11 @@ def prepare_events(message, extraction, geocode, model, include_planned=False):
         for pi, place in enumerate(event['places']):
             if place['role'] != 'event_site':
                 continue
-            candidates = geocode(place.get('lookup_name') or place['mention'])
+            query = place.get('lookup_name') or place['mention']
+            if public_updates:
+                from .us_context import qualified_lookup
+                query = qualified_lookup(place)
+            candidates = geocode(query)
             compatible = [candidate for candidate in candidates if candidate_compatible(place, candidate)]
             # Preserve ambiguity; don't hide a truncation and choose from an
             # arbitrary first page. Overly broad searches remain unresolved.
