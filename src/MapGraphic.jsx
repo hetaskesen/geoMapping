@@ -77,12 +77,10 @@ export default function MapGraphic({ interactive = false, points = exampleReport
   const fitted = useRef('');
   const openedReport = useRef(null);
   const [error, setError] = useState('');
-  const [enabled, setEnabled] = useState(false);
-  const mapEnabled = enabled || Boolean(focusRequest);
   const threshold = DEFAULT_LOCATION_THRESHOLD;
 
   useEffect(() => {
-    if (!mapEnabled || !token || !token.startsWith('pk.')) return;
+    if (!token || !token.startsWith('pk.')) return;
     let map;
     let observer;
     let disposed = false;
@@ -117,7 +115,7 @@ export default function MapGraphic({ interactive = false, points = exampleReport
       map?.remove();
       instance.current = null;
     };
-  }, [interactive, mapEnabled]);
+  }, [interactive]);
 
   useEffect(() => {
     const map = instance.current;
@@ -189,7 +187,7 @@ export default function MapGraphic({ interactive = false, points = exampleReport
       if (map.getLayer(fillId)) map.removeLayer(fillId);
       if (map.getSource(sourceId)) map.removeSource(sourceId);
     };
-  }, [points, interactive, mapEnabled, threshold]);
+  }, [points, interactive, threshold]);
 
   useEffect(() => {
     const map = instance.current;
@@ -201,13 +199,13 @@ export default function MapGraphic({ interactive = false, points = exampleReport
     if (map.isStyleLoaded()) show();
     else map.once('load', show);
     return () => { map.off('load', show); };
-  }, [focusRequest, mapEnabled]);
+  }, [focusRequest]);
 
   const message = !token ? 'Map setup required: add a public Mapbox token to VITE_MAPBOX_ACCESS_TOKEN and restart the app.'
     : !token.startsWith('pk.') ? 'Mapbox requires a public access token beginning with pk.' : error;
   return <div className="map-art mapbox-map" aria-label={interactive ? 'Interactive geographic map' : 'Geographic map with example reports'}>
     <div ref={container} className="mapbox-container" />
-    {!message && !mapEnabled && <div className="map-load-message"><button className="button small" onClick={() => setEnabled(true)}>Load map</button></div>}
+
     {message && <div className="map-load-message" role="status">{message}</div>}
     {interactive && <details className="location-map-key">
       <summary>About map locations</summary>

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { readProfile, setupError, supabase } from './supabase.js';
+import { recordUserEvent } from './userEvents.js';
 
 export function useAccount() {
   const [account, setAccount] = useState({ user: null, loading: Boolean(supabase), error: setupError });
@@ -25,6 +26,9 @@ export function useAccount() {
           }
           if (active && current === revision) {
             setAccount({ user, loading: false, error: '' });
+            if (['SIGNED_IN', 'INITIAL_SESSION'].includes(event) && session.user.last_sign_in_at) {
+              void recordUserEvent('signed_in', `signed_in:${session.user.last_sign_in_at}`);
+            }
             if (['SIGNED_IN', 'INITIAL_SESSION'].includes(event) && (!location.hash || ['#login', '#signup'].includes(location.hash) || location.hash.includes('access_token='))) {
               const returnShare = sessionStorage.getItem('geomapper-return-share');
               sessionStorage.removeItem('geomapper-return-share');

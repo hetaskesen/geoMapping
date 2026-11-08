@@ -22,7 +22,7 @@ export function PublicUpdatesDialog({ sourceId, onSubmit, onClose, busy }) {
     });
     return () => { active = false; };
   }, [sourceId]);
-  return <dialog className="modal source-dialog" ref={dialog} onCancel={onClose} aria-labelledby="public-updates-title">
+  return <dialog className="modal source-dialog public-updates-dialog" ref={dialog} onCancel={onClose} aria-labelledby="public-updates-title">
     <form onSubmit={async event => {
       event.preventDefault();
       setError('');
@@ -43,9 +43,9 @@ export function PublicUpdatesDialog({ sourceId, onSubmit, onClose, busy }) {
         </label>)}
       </fieldset>
       <p className="muted">Uses one source slot. Includes the last 30 days of notices, checked daily. Notices with a usable location appear on the map; all notices appear in Daily updates.</p>
-      {sourceId && <p className="muted">Removing a topic stops its checks and removes updates supplied only by that topic.</p>}
+      {sourceId && <p className="muted">Remove a topic to hide its notices from this map.</p>}
       {error && <p className="form-error" role="alert">{error}</p>}
-      <button className="button" disabled={busy || loading || !topics.length}>{busy ? 'Queuing…' : 'Import selected topics'}</button>
+      <button className="button" disabled={busy || loading || !topics.length}>{busy ? 'Saving…' : 'Save topics'}</button>
     </form>
   </dialog>;
 }

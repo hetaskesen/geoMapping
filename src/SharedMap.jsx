@@ -1,10 +1,18 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { recordUserEvent } from './lib/userEvents.js';
 import MapGraphic from './MapGraphic.jsx';
 import { eventMapPoint } from './lib/locationDisplay.js';
 import { setupError, supabase } from './lib/supabase.js';
 
 export default function SharedMap({ token, user }) {
   const [data, setData] = useState(null);
+  const viewedUser = useRef(null);
+  useEffect(() => {
+    if (!user) { viewedUser.current = null; return; }
+    if (!data || viewedUser.current === user.id) return;
+    viewedUser.current = user.id;
+    void recordUserEvent('map_viewed', `map_viewed:${crypto.randomUUID()}`, null, token);
+  }, [data, user, token]);
   const [error, setError] = useState('');
   const [revision, setRevision] = useState(0);
   useEffect(() => {

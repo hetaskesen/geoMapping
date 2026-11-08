@@ -1998,3 +1998,51 @@ td {
 @media (max-width: 480px) {
   .workspace-app .header-actions > .text-link { display: none; }
 }
+
+/* Status labels are text, while interactive filters keep a clear selected state. */
+.update-badge { border: 0; padding: 0; border-radius: 0; font-size: 12px; line-height: 1.5; }
+.update-badge.update-review { border: 0; color: #845700; }
+.updates-sections button { border: 0; border-radius: 16px; padding: 7px 10px; font-size: 12px; background: var(--background); }
+.account-plan h2 { margin: 12px 0 16px; font-size: 30px; }
+.account-plan p { font-size: 15px; line-height: 1.7; margin-bottom: 24px; }
+.source-limit, .workspace-sidebar .privacy { font-size: 11px; line-height: 1.5; }
+.public-updates-dialog { width: 520px; }
+.public-updates-dialog > form > p { font-size: 14px; line-height: 1.6; }
+.public-updates-dialog fieldset { border: 0; padding: 0; margin: 20px 0; min-width: 0; }
+.public-updates-dialog legend { font-size: 13px; color: var(--muted); padding: 0 0 8px; }
+.public-updates-dialog .public-topic-option { display: flex; gap: 12px; align-items: flex-start; margin: 0; padding: 14px 0; border-bottom: 1px solid var(--border); cursor: pointer; }
+.public-updates-dialog .public-topic-option input { flex: 0 0 17px; width: 17px; height: 17px; margin: 3px 0 0; padding: 0; accent-color: var(--primary); }
+.public-updates-dialog .public-topic-option strong { font-size: 15px; font-weight: 600; }
+.public-updates-dialog .public-topic-option small { font-size: 13px; line-height: 1.5; color: var(--muted); margin-top: 5px; }
+.sidebar-controls { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.sidebar-controls .icon-button { flex: 0 0 32px; width: 32px; height: 32px; padding: 6px; }
+.sidebar-content { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow-y: auto; }
+.workspace-app .workspace-sidebar { overflow: hidden; }
+.workspace-app .workspace.collapsed { grid-template-columns: 44px minmax(0, 1fr); }
+.workspace-app .workspace.collapsed .workspace-sidebar { display: flex; padding: 8px 5px; }
+.workspace.collapsed .sidebar-content, .workspace.collapsed .sidebar-controls > span { display: none; }
+@media (max-width: 760px) {
+  .workspace-app .workspace.collapsed .map-workspace { height: calc(100dvh - 44px); }
+  .workspace-app .workspace:not(.collapsed) .sidebar-content { overflow-y: visible; }
+}
+
+.workspace-sidebar .source-heading h3 { font-size: 14px; }
+.workspace-sidebar .source-heading > span, .source-history-all { font-size: 12px; }
+.workspace-sidebar .source-item small { font-size: 11px; line-height: 1.4; }
+
+.feedback-trigger { border: 0; padding: 6px 0; background: transparent; color: var(--primary); font: inherit; cursor: pointer; white-space: nowrap; }
+.feedback-trigger:hover { text-decoration: underline; text-underline-offset: 4px; }
+.feedback-trigger:focus-visible { outline: 2px solid var(--primary); outline-offset: 4px; }
+.feedback-dialog { width: 560px; }
+.feedback-dialog h2 { padding-right: 20px; }
+.feedback-dialog p { font-size: 14px; line-height: 1.6; }
+.feedback-questions { display: grid; gap: 18px; margin-top: 22px; }
+.feedback-dialog .feedback-questions label { display: grid; gap: 8px; font-size: 14px; line-height: 1.5; margin: 0; }
+.feedback-questions select, .feedback-questions textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 5px; background: var(--surface); color: var(--text); font: inherit; }
+.feedback-dialog .feedback-context { margin-top: 20px; font-size: 12px; }
+@media (max-width: 480px) {
+  .workspace-app .header-actions { gap: 8px; }
+  .workspace-app .site-header nav { gap: 8px; }
+  .workspace-app .feedback-trigger { font-size: 11px; }
+  .feedback-dialog { padding: 24px 20px; }
+}
