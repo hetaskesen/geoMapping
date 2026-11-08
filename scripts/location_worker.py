@@ -27,7 +27,7 @@ class ConfigurationRejected(RuntimeError):
 def requeue_source(db, source_id):
     return db.execute("""update public.location_jobs j set status='queued', attempts=0,
         revision=revision+1, next_attempt_at=now(), error=null, updated_at=now()
-        from public.messages m where m.id=j.message_id and m.source_id=%s
+        where j.message_id in (select coalesce(m.shared_message_id,m.id) from public.messages m where m.source_id=%s)
         and j.status in ('completed','failed')""", (source_id,)).rowcount
 
 
@@ -54,8 +54,9 @@ def complete_job(db, job, rows):
 def process_one(db, model, geocode):
     # The session advisory lock serializes claim/recovery across worker instances.
     job = db.execute("""update public.location_jobs j set status='running',attempts=attempts+1,updated_at=now()
-        from (select message_id from public.location_jobs where status='queued'
-              and next_attempt_at<=now() order by next_attempt_at,message_id limit 1) due,
+        from (select q.message_id from public.location_jobs q join public.messages original on original.id=q.message_id
+              where q.status='queued' and original.shared_message_id is null
+              and q.next_attempt_at<=now() order by q.next_attempt_at,q.message_id limit 1) due,
              public.messages m
         where j.message_id=due.message_id and m.id=j.message_id and j.status='queued'
         returning j.*,m.text,m.published_at,m.url,m.media_type""").fetchone()

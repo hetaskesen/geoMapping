@@ -79,8 +79,7 @@ export default function MapGraphic({ interactive = false, points = exampleReport
   const [error, setError] = useState('');
   const [enabled, setEnabled] = useState(false);
   const mapEnabled = enabled || Boolean(focusRequest);
-  const [threshold, setThreshold] = useState(DEFAULT_LOCATION_THRESHOLD);
-  const displays = points.map(point => ({ point, ...locationDisplay(point, threshold) }));
+  const threshold = DEFAULT_LOCATION_THRESHOLD;
 
   useEffect(() => {
     if (!mapEnabled || !token || !token.startsWith('pk.')) return;
@@ -211,22 +210,11 @@ export default function MapGraphic({ interactive = false, points = exampleReport
     {!message && !mapEnabled && <div className="map-load-message"><button className="button small" onClick={() => setEnabled(true)}>Load map</button></div>}
     {message && <div className="map-load-message" role="status">{message}</div>}
     {interactive && <details className="location-map-key">
-      <summary>Location confidence &amp; precision</summary>
-      <p>● Supported site · ◌ Uncertain point · ▧ Supplied area</p>
-      <p>Marker numbers count distinct messages at the same stored map position. Open a marker to browse reports by sent date.</p>
-      <label>Review threshold: {threshold}%<input type="range" min="50" max="100" step="5" value={threshold}
-        onChange={event => setThreshold(Number(event.target.value))} /></label>
-      <p>Evidence scores are not probabilities. Shading does not show the chance of an event occurring there.</p>
-      <p>Geographic data: <a href="https://www.geonames.org/" target="_blank" rel="noreferrer">GeoNames · CC BY 4.0</a></p>
-      <ul>{displays.map((item, index) => <li key={index}>
-        <strong>{item.point.label}</strong><span>{item.description.split('\n').slice(1).join(' ')}</span>
-        {item.point.sourceUrl?.startsWith('https://t.me/') && <a href={item.point.sourceUrl} target="_blank" rel="noreferrer">Open original report ↗</a>}
-        <button type="button" disabled={!mapEnabled || item.mode === 'unmapped'} onClick={() => {
-          const bounds = geographicBounds([item.point]);
-          if (bounds) instance.current?.fitBounds(bounds, { padding: 60, maxZoom: 9, duration: 0 });
-        }}>Show location</button>
-      </li>)}</ul>
-      {!displays.length && <p>No location assessments yet.</p>}
+      <summary>About map locations</summary>
+      <p>● Specific site · ◌ Approximate or uncertain location · ▧ Reported area</p>
+      <p>Numbers count reports at the same map position. Open a marker to read them and view location details.</p>
+      <p>A marker shows where a report was placed, not a verified event. Reports without a usable location stay in Daily updates.</p>
+      <p>Place data: <a href="https://www.geonames.org/" target="_blank" rel="noreferrer">GeoNames · CC BY 4.0</a></p>
     </details>}
   </div>;
 }

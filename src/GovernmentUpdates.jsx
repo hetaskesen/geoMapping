@@ -86,14 +86,14 @@ export default function GovernmentUpdates({ sourceId, onRefresh }) {
   const jobs = new Map(result.jobs.map(job => [job.provider_key, job]));
   const providers = registry.providers.filter(provider => jobs.has(provider.key));
   return <section className="government-coverage" aria-label="U.S. public update sources">
-    <p>United States · Federal Register project, funding and environmental notices.</p>
-    <p>Imports the last 30 days by publication date. Checks repeat daily. A proposal is not an approval; a grant opportunity is not an award.</p>
+    <p>Federal Register notices, collected once and shared across maps.</p>
+    <p>New notices are checked daily. Your date filter controls which notices you see. A proposal is not an approval; a grant opportunity is not an award.</p>
     {result.error && <p role="alert">{result.error}</p>}
     <p role="status">{result.jobs.filter(job => job.checked_at).length} / {providers.length} topic feeds checked. Counts below may overlap when a notice matches multiple topics.</p>
     {result.locations && <p>Location processing: {result.locations.queued} queued · {result.locations.running} processing · {result.locations.completed} processed · {result.locations.failed} failed</p>}
     {result.locations?.failed > 0 && <button className="button outline small" disabled={retrying} onClick={retryLocations}>{retrying ? 'Queuing retries…' : 'Retry failed location jobs'}</button>}
     {retryMessage && <p role="status">{retryMessage}</p>}
-    <button className="button outline small" disabled={!providers.length} onClick={() => onRefresh([...jobs.keys()])}>Check public updates again</button>
+    <button className="button outline small" disabled={!providers.length} onClick={() => onRefresh([...jobs.keys()])}>Refresh public updates</button>
     <p className="muted">Nationwide policies and updates without usable geography stay in Daily updates. Partial imports may omit notices or include only official titles and abstracts.</p>
     <div className="public-source-list" tabIndex={0} aria-label="Sources by topic">{providers.map(provider => {
       const job = jobs.get(provider.key);

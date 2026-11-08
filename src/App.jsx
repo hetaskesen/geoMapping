@@ -427,7 +427,7 @@ function Workspace({ notify, plan }) {
       if (error) throw error;
       setSelectedId(data); setReload(value => value + 1);
       setShowPublicUpdates(false);
-      notify('U.S. public updates queued for your selected topics.');
+      notify('Public update topics saved. Available notices are ready; new notices are checked daily.');
     } catch (error) { notify(error.message); throw error; }
     finally { setBusy(false); }
   };

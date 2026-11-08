@@ -9,14 +9,30 @@ State-specific sources can be added later; the current geography is United State
 
 Activation
 ----------
-Stop the existing worker during an upgrade, then apply all migrations in order, including
-supabase/migrations/20261108000000_public_updates.sql. This follow-up removes the
-retired local feed's imported messages/events, replaces its provider inventory,
-and converts existing subscriptions to the three nationwide topics. Also apply
-supabase/migrations/20261108010000_public_update_location_retries.sql. It requeues
-failed public location jobs and incomplete imports; jobs must actually process
-before they count as successful. Historical
-migrations remain unchanged so existing installations can upgrade safely.
+Stop the existing collection and location workers before upgrading. Apply every
+migration in order, including 20261108030000_shared_public_notices.sql, then deploy
+and restart both workers with this revision. The earlier migrations remain needed.
+Do not run an older worker against the new schema.
+
+The shared-cache migration imports existing per-map notices into canonical public
+messages (source_id is NULL). It merges topic membership and reuses a completed
+extraction when available, copying its events and job status instead of requesting
+another model call. Canonical content is server-only. Ordinary map messages are
+cached projections linked by shared_message_id; they keep current map APIs, plan
+history limits, ownership policies, and share links working.
+
+public_notice_feeds schedules each nationwide topic once daily, independent of
+subscriber count. government_imports now stores map topic subscriptions and a
+copy of the shared feed's progress. Adding, editing or refreshing a subscription
+reads the existing cache without advancing the collection schedule. Only canonical
+public messages enter extraction; completion publishes the same results to every
+subscribed map. Removing a map or topic never deletes the canonical cache.
+
+Reimporting unchanged content does not requeue extraction. Changed text invalidates
+old results and queues one canonical revision. The retry button requeues a failed
+canonical job once for every subscriber. Explicit worker --reprocess-source maps
+the source's projected messages to their canonical jobs; this deliberately makes
+new extraction requests. Telegram processing remains private and independent.
 
 Install scripts/telegram-worker-requirements.txt and restart the existing
 scripts/telegram_worker.py service. It supervises public collection independently
@@ -28,7 +44,7 @@ project.
 In a saved map, click "Get public updates", choose topics, then import. All topics
 together occupy one source slot and require no Telegram login. Click the same
 button to change topics. Removing a topic removes records supplied only by that
-topic. Notices matching multiple topics are stored once and retain all topic keys.
+topic. Notices matching multiple topics share one canonical record and retain all topic keys.
 
 Collection
 ----------

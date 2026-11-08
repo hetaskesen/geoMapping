@@ -7,6 +7,8 @@ Run: python3 supabase/tests/check_limits.py
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import argparse
+import json
+from public_snapshot import seed_snapshot, verify_snapshot
 import os
 import sys
 import subprocess
@@ -15,7 +17,9 @@ import tempfile
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--telegram', action='store_true', help='Also run mocked Telegram API/worker integration tests (use the project venv)')
 parser.add_argument('--government', action='store_true', help='Also run government import and location worker integration tests')
+parser.add_argument('--public-snapshot', type=Path, help='Replay a read-only hosted public-notice JSON snapshot before the cache migration')
 args = parser.parse_args()
+snapshot = json.loads(args.public_snapshot.read_text()) if args.public_snapshot else None
 
 ROOT = Path(__file__).resolve().parents[2]
 BIN = Path(subprocess.check_output(['pg_config', '--bindir'], text=True).strip())
@@ -56,7 +60,16 @@ with tempfile.TemporaryDirectory(prefix='geomapper-quota-') as directory:
                       select s.id,-1,1,now(),'Retired imported record',s.url from public.sources s
                       join public.maps m on m.id=s.map_id where m.name='Upgrade fixture';
                 """)
+            if path.name == '20261108030000_shared_public_notices.sql':
+                if snapshot:
+                    seed_snapshot(sql, snapshot)
+                sql((ROOT / 'supabase/tests/shared_public_seed.sql').read_text())
             sql(path.read_text())
+            if path.name == '20261108030000_shared_public_notices.sql':
+                sql((ROOT / 'supabase/tests/shared_public_upgrade.sql').read_text())
+                print('Shared public cache upgrade and completed-result reuse: passed')
+                if snapshot:
+                    verify_snapshot(sql, snapshot)
             if path.name == '20261108000000_public_updates.sql':
                 sql("""do $$ begin
                     if not exists(select 1 from public.sources s join public.maps m on m.id=s.map_id
