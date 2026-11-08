@@ -2046,3 +2046,18 @@ td {
   .workspace-app .feedback-trigger { font-size: 11px; }
   .feedback-dialog { padding: 24px 20px; }
 }
+
+.feedback-choice-group { border: 0; padding: 0; margin: 0; min-width: 0; }
+.feedback-choice-group legend { padding: 0; margin-bottom: 10px; font-size: 14px; line-height: 1.5; }
+.feedback-choice-list { display: flex; flex-wrap: wrap; gap: 4px; }
+.feedback-dialog .feedback-questions .feedback-choice { position: relative; display: block; width: 44px; height: 44px; cursor: pointer; }
+.feedback-choice > span { display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--border); border-radius: 50%; background: var(--surface); color: var(--primary); font-size: 14px; font-variant-numeric: tabular-nums; transition: background .15s, border-color .15s; }
+.feedback-choice:hover > span { border-color: var(--primary); background: var(--background); }
+.feedback-choice input:checked + span { background: var(--primary); border-color: var(--primary); color: var(--surface); font-weight: 600; }
+.feedback-choice input:focus-visible + span, .feedback-skip input:focus-visible + span { outline: 2px solid var(--primary); outline-offset: 3px; }
+.feedback-dialog .feedback-questions .feedback-skip { position: relative; display: inline-flex; margin-top: 8px; font-size: 12px; cursor: pointer; color: var(--muted); }
+.feedback-skip input:checked + span { color: var(--primary); text-decoration: underline; text-underline-offset: 3px; }
+.feedback-choice-group:disabled label { opacity: .6; cursor: default; }
+@media (max-width: 480px) {
+  .feedback-choice-list { gap: 8px; }
+}

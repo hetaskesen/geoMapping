@@ -7,6 +7,17 @@ const RATINGS = [
   ['telegram_rating', 'How useful are Telegram imports?'],
 ];
 
+function FeedbackChoices({ name, question, options, skip, disabled }) {
+  return <fieldset className="feedback-choice-group" disabled={disabled}>
+    <legend>{question}</legend>
+    <div className="feedback-choice-list">{options.map(value => <label className="feedback-choice" key={value}>
+      <input className="sr-only" type="radio" name={name} value={value} />
+      <span>{value}</span>
+    </label>)}</div>
+    <label className="feedback-skip"><input className="sr-only" type="radio" name={name} value="" defaultChecked /><span>{skip}</span></label>
+  </fieldset>;
+}
+
 export default function Feedback({ page, onClose }) {
   const dialog = useRef(null);
   const submissionId = useRef(crypto.randomUUID());
@@ -42,11 +53,11 @@ export default function Feedback({ page, onClose }) {
     <h2 id="feedback-title">{sent ? 'Thanks for your feedback' : 'Help improve Geo Mapper'}</h2>
     {sent ? <><p role="status">Your feedback has been saved.</p><button className="button small" onClick={onClose}>Done</button></> : <form onSubmit={submit}>
       <p className="muted">Answer what you can—every question is optional. Ratings go from 1 (not useful / poor) to 10 (very useful / excellent).</p>
-      <div className="feedback-questions">{RATINGS.map(([key, label]) => <label key={key}>{label}<select name={key} defaultValue=""><option value="">{key === 'overall_rating' ? 'Choose a rating' : 'Haven’t used this / skip'}</option>{Array.from({ length: 10 }, (_, index) => <option key={index + 1} value={index + 1}>{index + 1}</option>)}</select></label>)}
-      <label>How many sources would you want to import into one map?<select name="desired_sources" defaultValue=""><option value="">Not sure / skip</option>{['1', '2-3', '4-5', '6-10', '10+'].map(value => <option key={value}>{value}</option>)}</select></label>
-      <label>How many maps have you used in Geo Mapper?<select name="maps_used" defaultValue=""><option value="">Skip</option>{['0', '1', '2-3', '4-5', '6-10', '10+'].map(value => <option key={value}>{value}</option>)}</select></label>
+      <div className="feedback-questions">{RATINGS.map(([key, label]) => <FeedbackChoices key={key} name={key} question={label} options={Array.from({ length: 10 }, (_, index) => String(index + 1))} skip={key === 'overall_rating' ? 'Skip this question' : 'Haven’t used this / skip'} disabled={busy} />)}
+      <FeedbackChoices name="desired_sources" question="How many sources would you want to import into one map?" options={['1', '2-3', '4-5', '6-10', '10+']} skip="Not sure / skip" disabled={busy} />
+      <FeedbackChoices name="maps_used" question="How many maps have you used in Geo Mapper?" options={['0', '1', '2-3', '4-5', '6-10', '10+']} skip="Skip this question" disabled={busy} />
       <label>What should we improve, or what questions do you have?<textarea name="comments" rows={4} maxLength={4000} placeholder="What worked, what felt confusing, or what was missing?" /></label></div>
-      <p className="feedback-context muted">Saved with the page you’re on and your account if you’re signed in. Please leave out passwords or private source content.</p>
+      <p className="feedback-context muted">Saved with the page you’re on and your account if you’re signed in.</p>
       {error && <p className="form-error" role="alert">{error}</p>}
       {!supabase && <p role="alert">Feedback is unavailable until the app is connected.</p>}
       <button className="button" disabled={busy || !supabase}>{busy ? 'Sending…' : 'Send feedback'}</button>

@@ -150,6 +150,18 @@ function App() {
 }
 function Pricing({ user, onPlanChange }) {
   const [showDowngrade, setShowDowngrade] = useState(false);
+  const [activating, setActivating] = useState(false);
+  const [planError, setPlanError] = useState('');
+  const activateTesting = async () => {
+    if (activating) return;
+    setActivating(true); setPlanError('');
+    try {
+      const { error } = await supabase.rpc('activate_testing_premium');
+      if (error) throw error;
+      await onPlanChange();
+    } catch { setPlanError('Testing access could not be activated. Please try again.'); }
+    finally { setActivating(false); }
+  };
   const plans = [
     {
       name: 'Free', audience: 'For getting started', price: 'Free',
@@ -157,24 +169,25 @@ function Pricing({ user, onPlanChange }) {
       features: ['One personal map', 'Up to 3 Telegram sources', '14 days of source history', 'Follow updates on shared maps'],
     },
     {
-      name: 'Individual Premium', audience: 'For one person', price: 'Coming soon',
+      name: 'Individual Premium', audience: 'For one person', price: 'Free during testing',
       description: 'Follow more sources with a premium account for a single user.',
       features: ['Unlimited Telegram sources', 'Unlimited maps for one user', 'Create share links for your maps', 'Access to later shared-map updates'],
     },
     {
-      name: 'Business Premium', audience: 'For teams', price: 'Base fee + per user',
+      name: 'Business Premium', audience: 'For teams', price: 'Coming soon',
       description: 'Follow multiple maps with your team. Collaboration is in development.',
       features: ['Team collaboration (planned)', 'Create share links for your maps', 'Base fee plus a charge per user'],
     },
   ];
   return <main className="section-wrap page-content">
-    <div className="page-heading"><span className="eyebrow">{user ? "YOUR PLAN" : "ON YOUR OWN, OR TOGETHER"}</span><h1>A plan for your<br /><em>perspective.</em></h1><p className="lead">Choose a plan for the maps and sources you follow.</p><p className="muted">Free includes one map, three sources and 14 days of history. Premium includes more maps, more sources and share links. Paid checkout and team collaboration are not available yet.</p></div>
+    <div className="page-heading"><span className="eyebrow">{user ? "YOUR PLAN" : "ON YOUR OWN, OR TOGETHER"}</span><h1>A plan for your<br /><em>perspective.</em></h1><p className="lead">Choose a plan for the maps and sources you follow.</p><p className="muted">Free includes one map, three sources and 14 days of history. Premium includes more maps, more sources and share links. Individual Premium is free during testing. No card required. Business Premium is coming soon.</p></div>
     <div className="pricing-grid plans-grid">{plans.map((plan, index) => <article key={plan.name} className={`price-card ${index === 1 ? 'featured' : ''}`}>
       <span className="eyebrow">{plan.audience}</span><h2>{plan.name}</h2><div className="plan-price">{plan.price}</div><p>{plan.description}</p>
       <ul>{plan.features.map(feature => <li key={feature}><Icon name="check" size={17} />{feature}</li>)}</ul>
-      {user ? <button className="button outline" disabled={user.plan === plan.name || index !== 0} onClick={() => setShowDowngrade(true)}>{user.plan === plan.name ? 'Current plan' : index === 0 ? 'Downgrade to Free' : 'Upgrade unavailable'}</button> : <a className="button" href="#signup">{index === 0 ? 'Create a free account' : 'Start with Free'} <Icon name="arrow" size={15} /></a>}
+      {user ? <button className="button outline" disabled={activating || user.plan === plan.name || index === 2 || (index === 1 && user.plan === 'Business Premium')} onClick={index === 0 ? () => setShowDowngrade(true) : activateTesting}>{user.plan === plan.name ? 'Current plan' : index === 0 ? 'Downgrade to Free' : index === 1 ? activating ? 'Activating…' : user.plan === 'Business Premium' ? 'Included in your plan' : 'Free during testing' : 'Coming soon'}</button> : index === 2 ? <button className="button outline" disabled>Coming soon</button> : <a className="button" href="#signup">{index === 0 ? 'Create a free account' : 'Free during testing'} <Icon name="arrow" size={15} /></a>}
     </article>)}</div>
     <section className="sharing-explainer"><span className="eyebrow">SHARED MAPS</span><h2>Share with Premium.<br />Follow updates for free.</h2><div className="sharing-columns"><div><h3>Premium map owners</h3><p>Individual and Business Premium users can create share links. Each link captures the latest map update at the moment it is created.</p></div><div><h3>Visitors and free accounts</h3><p>Visitors see that snapshot without an account. Signing up for a free account unlocks subsequent updates as new reports are collected. Viewing later updates does not require Premium for now.</p></div></div><p className="muted">Public notices are checked daily. Connected Telegram sources update as new reports are collected.</p></section>
+    {planError && <p className="form-error" role="alert">{planError}</p>}
     {showDowngrade && <DowngradeDialog onClose={() => setShowDowngrade(false)} onDone={onPlanChange} />}
   </main>;
 }
