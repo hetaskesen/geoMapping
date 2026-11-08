@@ -1,84 +1,70 @@
-New York government updates
-===========================
+U.S. public updates
+===================
 
-Scope: 62 counties, represented by 57 county providers and one NYC Council
-provider shared by Bronx, Kings, New York, Queens and Richmond. NYC records are
-imported once. Town, village, community board and borough records are excluded.
+The workspace's "Get public updates" button offers three nationwide topics:
+infrastructure projects, funding notices, and environmental reviews. Each topic
+searches the Federal Register's official public API. These are federal notices,
+not comprehensive coverage of all government announcements or spending awards.
+State-specific sources can be added later; the current geography is United States.
 
 Activation
 ----------
-1. Apply supabase/migrations/20261107000000_government_updates.sql to the same
-   Supabase project as the workspace (after all preceding migrations).
-2. Install scripts/telegram-worker-requirements.txt in the worker environment.
-3. Restart the existing scripts/telegram_worker.py service. Its supervisor now
-   includes government collection, independent of Telegram and model credentials.
-   Alternatively run: python scripts/government_worker.py
-4. In a saved workspace map, choose "Get government updates". This creates one
-   source slot and 58 provider jobs without connecting a Telegram account.
-   Selecting the source shows all 62 county statuses and official record links.
+Apply all migrations in order, including
+supabase/migrations/20261108000000_public_updates.sql. This follow-up removes the
+retired local feed's imported messages/events, replaces its provider inventory,
+and converts existing subscriptions to the three nationwide topics. Historical
+migrations remain unchanged so existing installations can upgrade safely.
 
-No hosted migration, deployment or map import is performed merely by editing
-these files. The worker needs DATABASE_URL (direct PostgreSQL or session pooler,
-not port 6543 transaction pooling). Existing model/gazetteer settings are still
-required for location extraction; record collection itself does not call a model.
+Install scripts/telegram-worker-requirements.txt and restart the existing
+scripts/telegram_worker.py service. It supervises public collection independently
+of Telegram. Alternatively run python scripts/government_worker.py with a direct
+or session-pooler DATABASE_URL. Model/gazetteer settings are required separately
+for location extraction. Editing these files does not deploy or migrate a hosted
+project.
 
-Collection behavior
--------------------
-The server-controlled ny_counties.json inventory supplies official county and
-meeting-record URLs. It does not assert verified complete coverage. The matching
-public.government_providers SQL inventory supplies UI metadata. Update both when
-changing provider keys, counties or primary URLs; tests check their URL parity.
+In a saved map, click "Get public updates", choose topics, then import. All topics
+together occupy one source slot and require no Telegram login. Click the same
+button to change topics. Removing a topic removes records supplied only by that
+topic. Notices matching multiple topics are stored once and retain all topic keys.
 
-The collector follows bounded, allowlisted HTTPS meeting links, observes robots
-policies and paces requests per host. PDFs require extractable text; OCR, video
-transcription, login-protected portals, JavaScript-only interfaces and arbitrary
-external hosts are not supported. Unreviewed external record hosts are reported
-instead of followed. Add an exact allowed_hosts entry after verifying a portal
-from its official county website. seed_urls can target multiple record indexes.
+Collection
+----------
+The registry is government/public_sources.json. Matching provider labels/URLs are
+seeded by the migration. Searches use the last 30 publication days, newest first,
+with a maximum of three pages of 20 notices per topic per check. Daily checks run
+while the worker is running; failures retry after one hour. The source panel shows
+individual topic status, limits and incomplete text retrieval. Feed counts may
+overlap. These keyword searches do not establish exhaustive topic coverage.
+Searches are restricted to Notices from relevant federal departments (transport,
+energy, commerce, environment, interior and housing, depending on the topic).
+Titles/abstracts also pass a topic relevance filter before full-text retrieval.
 
-NYC first tries the legislative API. Live testing found a token requirement, so
-it falls back to the public NYC Council calendar and its linked documents.
-HTML discovery is always partial or needs_review, never proof of complete
-coverage. API checks are also bounded and report when their meeting limit is hit.
+The importer retrieves full notice HTML when supplied by the API, retaining the
+official title and abstract when full text is unavailable. It reports this as a
+partial import. Requests use allowlisted HTTPS, bounded response sizes, host pacing
+and robots policies. No PDF, OCR, meeting-record or video collection is included.
 
-The window is the last 90 days through the next 30 days, based on explicit
-meeting/record dates in document links or their table/list rows. Undated records
-are not assigned today's date. published_at is a sort anchor at noon New York
-time for the record date, explicitly identified as such in provenance and the UI;
-it does not establish when the record was first published. Original URLs, record
-type, date basis, county scope and document chunk number are retained in raw_json.
+Original links, document numbers, document types, publication dates, text scope,
+and topic provenance are retained. Dates are publication days; noon New York time
+is a storage/sort anchor, not an asserted publication timestamp. The UI displays
+the day without inventing a publication time. Edits invalidate old extracted events,
+and shrinking documents remove obsolete chunks. Remote deletions are not detected.
 
-Limits per county check: 25 fetched record/navigation pages, 30 documents, 180
-seconds plus completion of an in-flight request, 12 MB per response, 300 PDF pages.
-Limits and inaccessible records are visible in the county coverage details.
-Successful checks repeat daily; failures retry after one hour. The source panel
-can queue another check. A stopped worker does not collect updates.
+Text flows through the existing daily-update and location pipeline. Proposals,
+funding opportunities, awards and completion must remain distinct. Recipient or
+agency headquarters must not be substituted for project sites. Reports without
+usable project geography remain in Daily updates; national policy does not get
+an invented map point. Proposed activities are visibly identified.
 
-Documents feed existing messages/location_jobs/events. Stable URL+chunk IDs make
-reimports idempotent; edits invalidate old events and remove obsolete trailing
-chunks. Original text remains reviewable even without a geographic match.
-Remote document deletions are not synchronized. Previously imported records
-remain available after a failed or incomplete refresh.
-
-Plans/proposals are included for government records and visibly identified.
-Extraction preserves recorded actions and must not infer approval, an affected
-address, or a meeting venue as the project location. Coordinates still come only
-from supplied geographic candidates. County scope is provenance, not location
-evidence. Countywide updates may have no map point; boundaries are not inferred.
-
-Verification
-------------
+Checks
+------
 python -m unittest government.test_collect scripts.test_combined_worker -v
 python supabase/tests/check_limits.py --government
 npm test
 npm run build
 
-Read-only live check (no DB or model needed):
-python scripts/government_worker.py --audit nassau suffolk nyc
-Pass --audit without county keys to check every provider (can take considerable
-time). This reports coverage issues without storing documents or changing maps.
+Read-only live audit, with no database writes or model calls:
+python scripts/government_worker.py --audit infrastructure funding environment
 
-Live validation on 2026-11-07 retrieved 7 Nassau, 4 Suffolk and 12 shared NYC
-records in bounded checks before subsequent prioritization changes. These are
-partial checks, not a statewide completeness claim. The official websites were
-also checked statewide; several reject automated access or time out.
+Official API documentation:
+https://www.federalregister.gov/developers/documentation/api/v1

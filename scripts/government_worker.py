@@ -1,4 +1,4 @@
-"""Collect official New York county records into the existing location queue."""
+"""Collect nationwide public project notices into the existing location queue."""
 import argparse
 from contextlib import closing
 from datetime import datetime, timedelta
@@ -27,10 +27,10 @@ def process_one(db):
         return False
     provider = PROVIDERS[job['provider_key']]
     try:
-        # 90 days of records plus 30 days of explicitly dated upcoming agendas.
+        # Retrieve notices published within the last 30 days.
         today = datetime.now(ZoneInfo('America/New_York')).date()
         with closing(OfficialClient(provider)) as client:
-            result = collect(provider, client, today - timedelta(days=90), today + timedelta(days=30))
+            result = collect(provider, client, today - timedelta(days=30), today)
         from psycopg.types.json import Jsonb
         with db.transaction():
             # Same source lock order as deletion; never resurrect a removed feed.
@@ -47,15 +47,18 @@ def process_one(db):
                            (job['source_id'], item['url'], ids))
             for source_id, channel, ident, day, text, url, raw in rows:
                 db.execute("""insert into public.messages(source_id,channel_id,message_id,published_at,text,url,media_type,raw_json)
-                    values(%s,%s,%s,%s,%s,%s,'government_record',%s)
+                    values(%s,%s,%s,%s,%s,%s,'public_update',%s)
                     on conflict(source_id,channel_id,message_id) do update set text=excluded.text,
-                    raw_json=excluded.raw_json,url=excluded.url,published_at=excluded.published_at""",
+                    raw_json=excluded.raw_json || jsonb_build_object('provider_keys',
+                    (select jsonb_agg(distinct topic) from jsonb_array_elements(
+                    coalesce(public.messages.raw_json->'provider_keys','[]'::jsonb) || (excluded.raw_json->'provider_keys')) topic)),
+                    url=excluded.url,published_at=excluded.published_at""",
                            (source_id, channel, ident, day, text, url, Jsonb(raw)))
             db.execute("""update public.government_imports set status=%s,document_count=%s,detail=%s,
                 checked_at=now(),next_attempt_at=now()+interval '1 day' where source_id=%s and provider_key=%s""",
                        (result.status, len(result.documents), ' '.join(result.issues)[:2000] or None,
                         job['source_id'], job['provider_key']))
-            # Imported means documents exist, not that statewide coverage is complete.
+            # Imported means documents exist, not that every matching update was collected.
             db.execute("""update public.sources set status=case when exists(
                 select 1 from public.messages where source_id=%s) then 'imported' else 'pending' end,
                 last_imported_at=now() where id=%s""", (job['source_id'], job['source_id']))
@@ -95,8 +98,8 @@ def audit(args):
     for provider in providers:
         try:
             with closing(OfficialClient(provider)) as client:
-                result = collect(provider, client, today - timedelta(days=90), today + timedelta(days=30))
-            print(json.dumps({'provider': provider['key'], 'counties': provider['counties'],
+                result = collect(provider, client, today - timedelta(days=30), today)
+            print(json.dumps({'provider': provider['key'], 'topic': provider['title'],
                               'status': result.status, 'records': len(result.documents),
                               'issues': result.issues}), flush=True)
         except Exception as error:
@@ -107,7 +110,7 @@ def audit(args):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--once', action='store_true')
-    parser.add_argument('--audit', nargs='*', choices=sorted(PROVIDERS), help='Read-only collection for selected counties (all if omitted)')
+    parser.add_argument('--audit', nargs='*', choices=sorted(PROVIDERS), help='Read-only collection for selected topics (all if omitted)')
     args = parser.parse_args()
     def shutdown(signum, frame):
         raise KeyboardInterrupt

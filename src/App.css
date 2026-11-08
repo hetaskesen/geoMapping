@@ -1921,8 +1921,12 @@ td {
 /* Government source coverage stays scrollable within the existing map panel. */
 .government-source-card { max-height: 75vh; overflow-y: auto; }
 .government-coverage { font-size: 13px; line-height: 1.5; }
-.government-county-list { max-height: 280px; overflow-y: auto; margin-top: 12px; }
-.government-county-list details { padding: 9px 0; border-bottom: 1px solid var(--border, #ddd); }
-.government-county-list summary { cursor: pointer; }
-.government-county-list summary span { display: block; margin-left: 15px; font-size: 11px; opacity: .75; }
+.public-source-list { max-height: 280px; overflow-y: auto; margin-top: 12px; }
+.public-source-list details { padding: 9px 0; border-bottom: 1px solid var(--border, #ddd); }
+.public-source-list summary { cursor: pointer; }
+.public-source-list summary span { display: block; margin-left: 15px; font-size: 11px; opacity: .75; }
 .government-source-button { margin-top: 14px; }
+
+.public-topic-option { display: flex; align-items: flex-start; gap: 10px; padding: 10px 0; }
+.public-topic-option input { width: auto; margin-top: 4px; }
+.public-topic-option small { display: block; font-weight: normal; margin-top: 4px; }

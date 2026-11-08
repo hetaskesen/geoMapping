@@ -1,123 +1,113 @@
 from datetime import date
-import json
 from pathlib import Path
 import unittest
+from urllib.parse import parse_qs, urlsplit
 
-from government.collect import (PROVIDERS, OfficialClient, Page, canonical_url,
-                                collect_html, collect_legistar, message_rows,
-                                record_date, text_chunks)
+from government.collect import PROVIDERS, OfficialClient, Page, canonical_url, collect, message_rows, text_chunks
 
 
-class FakeClient:
-    def __init__(self, pages):
+class API:
+    def __init__(self, pages, body='<p>Proposed bridge repairs in Albany, New York.</p>'):
         self.pages = pages
         self.calls = []
+        self.body = body
 
     def allowed(self, url):
-        return url.startswith('https://official.example/')
+        return url.startswith('https://www.federalregister.gov/')
+
+    def json(self, url):
+        self.calls.append(url)
+        if '/documents/' in urlsplit(url).path:
+            return {'body_html_url': 'https://www.federalregister.gov/body.html'}
+        page = int(parse_qs(urlsplit(url).query)['page'][0])
+        return self.pages[page - 1]
 
     def get(self, url):
-        self.calls.append(url)
-        body = self.pages[url]
-        if isinstance(body, Exception):
-            raise body
-        return url, 'text/html', body.encode()
+        if isinstance(self.body, Exception):
+            raise self.body
+        return url, 'text/html', self.body.encode()
 
 
-PROVIDER = {'key': 'test', 'counties': ['Albany'], 'url': 'https://official.example/'}
+def notice(number='2026-12345', **changes):
+    return {'title': 'Proposed bridge repairs in Albany, New York',
+            'publication_date': '2026-11-04', 'abstract': 'A grant opportunity for bridge repairs.',
+            'html_url': 'https://www.federalregister.gov/documents/' + number,
+            'document_number': number, 'type': 'Notice', **changes}
 
 
 class CollectionTests(unittest.TestCase):
-    def test_inventory_covers_exactly_62_counties_without_duplicate_nyc_imports(self):
-        counties = [county for p in PROVIDERS.values() for county in p['counties']]
-        self.assertEqual(len(counties), 62)
-        self.assertEqual(len(set(counties)), 62)
-        self.assertEqual(len(PROVIDERS), 58)
-        self.assertEqual(set(PROVIDERS['nyc']['counties']), {'Bronx', 'Kings', 'New York', 'Queens', 'Richmond'})
-        sql = Path('supabase/migrations/20261107000000_government_updates.sql').read_text()
+    def test_inventory_has_nationwide_topics_and_matches_migration(self):
+        self.assertEqual(set(PROVIDERS), {'infrastructure', 'funding', 'environment'})
+        sql = Path('supabase/migrations/20261108000000_public_updates.sql').read_text()
         for provider in PROVIDERS.values():
             self.assertIn(provider['url'], sql)
+            self.assertNotIn('counties', provider)
 
-    def test_dates_cover_civicengage_urls_and_reject_partial_or_invalid_dates(self):
-        for text in ['2026-11-04', '11/04/2026 Minutes', 'November 4, 2026',
-                     'Agenda/_11042026-345', '20261104-agenda.pdf', '11.4.2026', '11.4.26']:
-            self.assertEqual(record_date(text), date(2026, 11, 4))
-        for text in ['2026 minutes', 'February 31, 2026', '2026-15-35', 'November 4']:
-            self.assertIsNone(record_date(text))
-
-    def test_only_dated_records_are_imported_and_failures_remain_visible(self):
-        client = FakeClient({
-            PROVIDER['url']: '''<a href="/minutes-2026-11-04">November 4, 2026 Minutes</a>
-                <a href="/agenda-2020-01-01">January 1, 2020 Agenda</a>
-                <a href="/minutes">Minutes</a>
-                <a href="https://unreviewed.example/minutes">Minutes</a>''',
-            'https://official.example/minutes-2026-11-04': '<p>Adopted repairs at Albany waterfront.</p>',
-            'https://official.example/minutes': ValueError('Blocked records'),
-        })
-        result = collect_html(PROVIDER, client, date(2026, 8, 1), date(2026, 12, 7))
+    def test_full_text_provenance_and_bounded_date_filtered_pagination(self):
+        api = API([{'results': [notice()], 'next_page_url': 'next'},
+                   {'results': [notice(), notice('2026-99999', publication_date='2020-01-01')]}])
+        result = collect(PROVIDERS['infrastructure'], api, date(2026, 10, 1), date(2026, 11, 8))
         self.assertEqual(len(result.documents), 1)
-        self.assertEqual(result.documents[0]['kind'], 'minutes')
+        self.assertIn('Proposed bridge repairs', result.documents[0]['text'])
+        self.assertEqual(result.documents[0]['date_basis'], 'publication_date')
+        self.assertEqual(result.documents[0]['text_scope'], 'full_text')
+        query = parse_qs(urlsplit(api.calls[0]).query)
+        self.assertEqual(query['conditions[publication_date][gte]'], ['2026-10-01'])
+        self.assertEqual(query['conditions[term]'], ['infrastructure'])
+        self.assertEqual(query['conditions[type][]'], ['NOTICE'])
+        self.assertIn('transportation-department', query['conditions[agencies][]'])
+        self.assertEqual(result.status, 'completed')
+
+    def test_failed_full_text_retains_abstract_and_marks_partial(self):
+        result = collect(PROVIDERS['funding'], API([{'results': [notice()]}], OSError('blocked')), date(2026, 10, 1), date(2026, 11, 8))
+        self.assertEqual(len(result.documents), 1)
         self.assertEqual(result.status, 'partial')
-        self.assertNotIn('https://official.example/agenda-2020-01-01', client.calls)
-        self.assertTrue(any('Blocked records' in issue for issue in result.issues))
-        self.assertTrue(any('external' in issue for issue in result.issues))
+        self.assertEqual(result.documents[0]['text_scope'], 'title_and_abstract')
+        self.assertIn('grant opportunity', result.documents[0]['text'])
 
-    def test_empty_discovery_does_not_claim_no_updates(self):
-        result = collect_html(PROVIDER, FakeClient({PROVIDER['url']: '<p>Welcome</p>'}), date(2026, 1, 1), date(2026, 12, 31))
-        self.assertEqual(result.status, 'needs_review')
-        self.assertTrue(result.issues)
+    def test_limit_is_visible_and_invalid_or_untrusted_notices_are_not_imported(self):
+        api = API([{'results': [notice(publication_date='invalid'), notice(html_url='https://evil.test/'), notice()], 'next_page_url': 'next'}])
+        result = collect(PROVIDERS['funding'], api, date(2026, 10, 1), date(2026, 11, 8), max_pages=1)
+        self.assertEqual(len(result.documents), 1)
+        self.assertEqual(result.status, 'partial')
+        self.assertTrue(any('limit' in issue for issue in result.issues))
 
-    def test_chunking_is_lossless_bounded_and_storage_ids_are_stable(self):
-        text = ('A project in Albany.\n' * 2500)
+    def test_empty_api_result_is_successful_for_that_search_only(self):
+        result = collect(PROVIDERS['environment'], API([{'results': []}]), date(2026, 10, 1), date(2026, 11, 8))
+        self.assertEqual(result.status, 'completed')
+        self.assertEqual(result.documents, [])
+
+    def test_broad_matches_without_project_relevance_are_skipped(self):
+        entry = notice(title='Definitions of small organizations', abstract='Administrative reporting requirements.')
+        result = collect(PROVIDERS['infrastructure'], API([{'results': [entry]}]), date(2026, 10, 1), date(2026, 11, 8))
+        self.assertEqual(result.documents, [])
+
+    def test_chunking_is_lossless_and_overlapping_feeds_share_storage_ids(self):
+        text = 'An infrastructure project.\n' * 2500
         chunks = list(text_chunks(text))
         self.assertEqual(''.join(chunks), text)
         self.assertTrue(all(len(chunk) <= 18000 for chunk in chunks))
-        doc = {'url': PROVIDER['url'] + 'minutes', 'record_date': '2026-11-04', 'text': text,
-               'kind': 'minutes', 'counties': ['Albany']}
-        rows = list(message_rows('source', PROVIDER, [doc]))
-        self.assertEqual(rows, list(message_rows('source', PROVIDER, [doc])))
+        doc = {'url': 'https://www.federalregister.gov/documents/1', 'record_date': '2026-11-04', 'text': text}
+        rows = list(message_rows('source', PROVIDERS['funding'], [doc]))
+        other = list(message_rows('source', PROVIDERS['infrastructure'], [doc]))
+        self.assertEqual([row[2] for row in rows], [row[2] for row in other])
+        self.assertEqual(rows[0][-1]['provider_keys'], ['funding'])
         self.assertEqual(len({row[2] for row in rows}), len(rows))
-        self.assertTrue(all(row[1] == -1 and 0 <= row[2] < 2**63 for row in rows))
-        self.assertNotIn('text', rows[0][-1])
-
-    def test_legistar_preserves_actions_and_does_not_map_the_meeting_venue(self):
-        class API:
-            def json(self, url):
-                if '/eventitems?' in url:
-                    return [{'EventItemId': 1, 'EventItemTitle': 'Repairs in Queens', 'EventItemActionName': 'Adopted'},
-                            {'EventItemId': 2, 'EventItemTitle': 'New park in Bronx', 'EventItemActionName': 'Referred'}]
-                return [{'EventId': 3, 'EventDate': '2026-11-04T00:00:00', 'EventLocation': 'City Hall',
-                         'EventInSiteURL': 'https://legistar.council.nyc.gov/MeetingDetail.aspx?ID=3'}]
-        result = collect_legistar(PROVIDERS['nyc'], API(), date(2026, 8, 1), date(2026, 12, 7))
-        self.assertEqual(len(result.documents), 2)
-        self.assertIn('Adopted', result.documents[0]['text'])
-        self.assertIn('Referred', result.documents[1]['text'])
-        self.assertTrue(all('City Hall' not in doc['text'] for doc in result.documents))
-        self.assertNotEqual(result.documents[0]['url'], result.documents[1]['url'])
 
     def test_only_approved_https_hosts_and_safe_ports_are_allowed(self):
-        client = OfficialClient(PROVIDER)
+        client = OfficialClient(PROVIDERS['funding'])
         try:
-            self.assertTrue(client.allowed(PROVIDER['url']))
-            for url in ['http://official.example/', 'https://official.example.evil.test/',
-                        'https://127.0.0.1/', 'https://official.example:8080/', 'https://user@official.example/']:
+            self.assertTrue(client.allowed('https://www.federalregister.gov/api/v1/documents.json'))
+            for url in ['http://www.federalregister.gov/', 'https://www.federalregister.gov.evil.test/',
+                        'https://127.0.0.1/', 'https://www.federalregister.gov:8080/', 'https://user@www.federalregister.gov/']:
                 self.assertFalse(client.allowed(url))
         finally:
             client.close()
-        self.assertEqual(canonical_url('https://official.example/a#b'), 'https://official.example/a')
+        self.assertEqual(canonical_url('https://www.federalregister.gov/a#b'), 'https://www.federalregister.gov/a')
 
-    def test_html_omits_scripts_and_preserves_document_links(self):
-        page = Page('<script>do bad things</script><nav>Menu</nav><p>Approved Albany repairs.</p><a href="/a">Minutes</a>')
-        self.assertNotIn('bad things', page.text)
-        self.assertNotIn('Menu', page.text)
-        self.assertEqual(page.links, [('/a', 'Minutes')])
-
-    def test_table_dates_attach_only_to_records_in_the_same_row(self):
-        page = Page('<table><tr><td>11/4/2026</td><td><a href="/a">Agenda</a></td></tr>'
-                    '<tr><td>Undated</td><td><a href="/b">Minutes</a></td></tr></table><a href>Empty</a>')
-        self.assertEqual(page.links[0], ('/a', 'Agenda | 2026-11-04'))
-        self.assertEqual(page.links[1], ('/b', 'Minutes'))
-        self.assertEqual(page.links[2][0], '')
+    def test_html_omits_scripts_and_navigation(self):
+        text = Page('<script>do bad things</script><nav>Menu</nav><p>Project approved.</p>').text
+        self.assertEqual(text, 'Project approved.')
 
 
 if __name__ == '__main__':

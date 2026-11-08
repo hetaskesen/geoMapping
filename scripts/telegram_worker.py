@@ -188,7 +188,7 @@ async def run_configured_worker(args):
     if not args.imports_only:
         missing = ', '.join(key for key in location_settings if not os.environ.get(key))
         if missing:
-            print(f'Location extraction disabled; missing settings: {missing}. Telegram and government imports will continue.', flush=True)
+            print(f'Location extraction disabled; missing settings: {missing}. Telegram and public update imports will continue.', flush=True)
         from scripts.combined_worker import run_combined
         await run_combined(args)
     else:

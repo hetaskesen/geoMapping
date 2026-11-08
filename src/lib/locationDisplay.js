@@ -99,8 +99,8 @@ export function locationDisplay(point, threshold = DEFAULT_LOCATION_THRESHOLD) {
     const names = assessment.candidates.map(candidate => candidate.display_name).filter(name => typeof name === 'string');
     if (names.length) notes.push(`Candidates for review: ${names.join('; ')}`);
   }
-  if (point.reportedAt && Number.isFinite(Date.parse(point.reportedAt))) notes.push(assessment.date_basis === 'meeting_or_record_date'
-    ? `Meeting or record date: ${new Date(point.reportedAt).toLocaleDateString(undefined, { timeZone: 'America/New_York' })}`
+  if (point.reportedAt && Number.isFinite(Date.parse(point.reportedAt))) notes.push(assessment.date_basis === 'publication_date'
+    ? `Publication date: ${new Date(point.reportedAt).toLocaleDateString(undefined, { timeZone: 'America/New_York' })}`
     : `Published: ${new Date(point.reportedAt).toLocaleString()}`);
   if (area) notes.push(`Boundary source: ${assessment.geometry_source}`);
   return { mode, area, percent, low, description: [point.label, ...notes].join('\n') };

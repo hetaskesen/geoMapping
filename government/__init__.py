@@ -1,1 +1,1 @@
-"""Official New York government record collection."""
+"""Nationwide public project and funding notice collection."""

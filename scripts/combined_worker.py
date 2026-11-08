@@ -71,7 +71,7 @@ async def run_combined(args):
                '--refresh-interval', str(args.refresh_interval)]
     locations = [sys.executable, str(ROOT / 'scripts/location_worker.py'), '--bootstrap-gazetteer']
     government = [sys.executable, str(ROOT / 'scripts/government_worker.py')]
-    services = [('Telegram imports', imports), ('Government imports', government)]
+    services = [('Telegram imports', imports), ('Public updates', government)]
     if all(os.environ.get(key) for key in ('OPENAI_API_KEY', 'OPENAI_MODEL', 'GEONAMES_DATABASE')):
         services.append(('Location extraction', locations))
     if args.once:

@@ -67,12 +67,12 @@ test('overlapping refresh pages deduplicate messages and retain the latest fetch
   assert.deepEqual(mergeUpdates([original, revised]), [revised]);
 });
 
-test('government meeting dates remain in New York even for viewers across the date boundary', () => {
+test('public notice publication dates remain in New York even for viewers across the date boundary', () => {
   const previousZone = process.env.TZ;
   process.env.TZ = 'Asia/Tokyo';
   try {
     const date = '2026-11-07T17:00:00Z';
-    assert.equal(groupUpdatesByDay([{ id: 1, published_at: date, media_type: 'government_record' }])[0].key, '2026-11-07');
+    assert.equal(groupUpdatesByDay([{ id: 1, published_at: date, media_type: 'public_update' }])[0].key, '2026-11-07');
     assert.equal(groupUpdatesByDay([{ id: 1, published_at: date }])[0].key, '2026-11-08');
   } finally {
     if (previousZone === undefined) delete process.env.TZ;

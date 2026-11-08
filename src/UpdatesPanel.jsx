@@ -65,7 +65,7 @@ export default function UpdatesPanel({ sources, refreshKey, onRefresh, onShowLoc
     <div className="updates-sections" role="group" aria-label="Update sections">{UPDATE_SECTIONS.map(([key, title]) =>
       <button key={key} aria-pressed={section === key} onClick={() => setSection(key)}>{title}
         <span>{sourcePosts.filter(post => key === 'all' || updateSection(post) === key).length}</span></button>)}</div>
-    <p className="updates-caption">Newest first · Government records use meeting or record dates; other sources use publication dates</p>
+    <p className="updates-caption">Newest first · Public notices use publication dates</p>
     <p className="updates-caption">{SECTION_NOTES[section]}</p>
     {result.error && <p className="form-error" role="alert">Updates could not refresh: {result.error}</p>}
     <div className="updates-scroll" tabIndex={0} aria-label="Messages by sent date" aria-busy={result.loading}>
@@ -80,7 +80,7 @@ export default function UpdatesPanel({ sources, refreshKey, onRefresh, onShowLoc
           const label = UPDATE_SECTIONS.find(([key]) => key === bucket)[1];
           return <article key={post.id} className="update-card">
             <div className="update-meta"><strong>{sourceNames.get(post.source_id) || 'Source'}</strong>
-              <time dateTime={post.published_at}>{post.media_type === 'government_record' ? 'Meeting / record date' : Number.isFinite(Date.parse(post.published_at)) ? new Date(post.published_at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : 'Unknown time'}</time></div>
+              <time dateTime={post.published_at}>{post.media_type === 'public_update' ? 'Publication date' : Number.isFinite(Date.parse(post.published_at)) ? new Date(post.published_at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : 'Unknown time'}</time></div>
             <span className={`update-badge update-${bucket}`}>{label}</span>
             {(post.events || []).some(event => event.location_assessment?.time_status === 'planned') && <p className="update-note">Includes planned or proposed activity; approval or completion is not established.</p>}
             <p className="update-text">{post.text || 'Media post without a text caption.'}</p>

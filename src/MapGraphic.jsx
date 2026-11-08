@@ -30,7 +30,7 @@ function locationPopup(group) {
     const meta = document.createElement('p');
     meta.className = 'location-popup-meta';
     meta.textContent = [report.sourceTitle, Number.isFinite(Date.parse(report.reportedAt))
-      ? report.assessment?.date_basis === 'meeting_or_record_date'
+      ? report.assessment?.date_basis === 'publication_date'
         ? new Date(report.reportedAt).toLocaleDateString(undefined, { timeZone: 'America/New_York' })
         : new Date(report.reportedAt).toLocaleString()
       : 'Date unavailable'].filter(Boolean).join(' · ');

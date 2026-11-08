@@ -1,0 +1,62 @@
+{
+  "geography": "United States",
+  "url": "https://www.federalregister.gov/",
+  "documentation_url": "https://www.federalregister.gov/developers/documentation/api/v1",
+  "providers": [
+    {
+      "key": "infrastructure",
+      "title": "Infrastructure projects",
+      "description": "Federal notices mentioning infrastructure, including project proposals and reviews.",
+      "url": "https://www.federalregister.gov/documents/search?conditions%5Bterm%5D=infrastructure",
+      "api_url": "https://www.federalregister.gov/api/v1/documents.json",
+      "term": "infrastructure",
+      "agencies": [
+        "transportation-department",
+        "energy-department",
+        "commerce-department"
+      ],
+      "types": [
+        "NOTICE"
+      ],
+      "relevance_pattern": "project|construction|bridge|rail|transit|infrastructure|broadband|port|airport|highway|road|water|energy"
+    },
+    {
+      "key": "funding",
+      "title": "Funding notices",
+      "description": "Federal grant notices, opportunities and program updates. An opportunity does not establish an award.",
+      "url": "https://www.federalregister.gov/documents/search?conditions%5Bterm%5D=grant",
+      "api_url": "https://www.federalregister.gov/api/v1/documents.json",
+      "term": "grant",
+      "agencies": [
+        "transportation-department",
+        "energy-department",
+        "commerce-department",
+        "environmental-protection-agency",
+        "housing-and-urban-development-department",
+        "interior-department"
+      ],
+      "types": [
+        "NOTICE"
+      ],
+      "relevance_pattern": "grant|funding|award|assistance"
+    },
+    {
+      "key": "environment",
+      "title": "Environmental reviews",
+      "description": "Environmental impact notices and reviews, including proposed projects and decisions.",
+      "url": "https://www.federalregister.gov/documents/search?conditions%5Bterm%5D=environmental+impact",
+      "api_url": "https://www.federalregister.gov/api/v1/documents.json",
+      "term": "\"environmental impact\"",
+      "agencies": [
+        "environmental-protection-agency",
+        "interior-department",
+        "energy-department",
+        "transportation-department"
+      ],
+      "types": [
+        "NOTICE"
+      ],
+      "relevance_pattern": "environment|impact|cleanup|remediation|permit|project|assessment"
+    }
+  ]
+}

@@ -46,7 +46,33 @@ with tempfile.TemporaryDirectory(prefix='geomapper-quota-') as directory:
             grant usage on schema auth to authenticated;
         ''')
         for path in sorted((ROOT / 'supabase/migrations').glob('*.sql')):
+            if path.name == '20261108000000_public_updates.sql':
+                # Simulate an installation with an existing retired subscription.
+                sql("""insert into auth.users(id) values('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
+                    select set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',false);
+                    insert into public.maps(owner_id,name) values('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','Upgrade fixture');
+                    select public.add_ny_government_updates(id) from public.maps where name='Upgrade fixture';
+                    insert into public.messages(source_id,channel_id,message_id,published_at,text,url)
+                      select s.id,-1,1,now(),'Retired imported record',s.url from public.sources s
+                      join public.maps m on m.id=s.map_id where m.name='Upgrade fixture';
+                """)
             sql(path.read_text())
+            if path.name == '20261108000000_public_updates.sql':
+                sql("""do $$ begin
+                    if not exists(select 1 from public.sources s join public.maps m on m.id=s.map_id
+                      where m.name='Upgrade fixture' and s.kind='public_updates') then
+                      raise exception 'Upgrade did not convert subscription'; end if;
+                    if exists(select 1 from public.messages m join public.sources s on s.id=m.source_id
+                      join public.maps p on p.id=s.map_id where p.name='Upgrade fixture') then
+                      raise exception 'Upgrade left retired records'; end if;
+                    if (select count(*) from public.government_imports)<>3 then
+                      raise exception 'Upgrade did not replace provider jobs'; end if;
+                    if to_regprocedure('public.add_ny_government_updates(uuid)') is not null then
+                      raise exception 'Retired endpoint still exists'; end if;
+                    end $$;
+                    delete from auth.users where id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+                """)
+                print('Public update upgrade cleanup: passed')
         for file in ['ownership.sql', 'limits.sql', 'telegram_imports.sql', 'government_imports.sql']:
             sql((ROOT / 'supabase/tests' / file).read_text())
             print(f'{file}: passed')

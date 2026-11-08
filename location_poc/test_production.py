@@ -179,8 +179,8 @@ class WorkerIntegrationTests(unittest.TestCase):
         self.assertEqual(self.db.execute('select count(*) as n from public.events where message_id=%s', (self.message,)).fetchone()['n'], 1)
         resolver.assert_called_once()
 
-    def test_government_record_includes_planned_activity_and_date_provenance(self):
-        self.db.execute("update public.messages set media_type='government_record' where id=%s", (self.message,))
+    def test_public_update_includes_planned_activity_and_date_provenance(self):
+        self.db.execute("update public.messages set media_type='public_update' where id=%s", (self.message,))
         resolver = model()
         data = extraction()
         data['events'][0]['time_status'] = 'planned'
@@ -188,8 +188,8 @@ class WorkerIntegrationTests(unittest.TestCase):
         process_one(self.db, resolver, lambda _: [CANDIDATE])
         assessment = self.db.execute('select location_assessment from public.events where message_id=%s', (self.message,)).fetchone()['location_assessment']
         self.assertEqual(assessment['time_status'], 'planned')
-        self.assertEqual(assessment['date_basis'], 'meeting_or_record_date')
-        self.assertEqual(resolver.call_args.kwargs['date_basis'], 'meeting_or_record_date')
+        self.assertEqual(assessment['date_basis'], 'publication_date')
+        self.assertEqual(resolver.call_args.kwargs['date_basis'], 'publication_date')
 
     def test_edit_invalidates_old_events_and_blocks_inflight_stale_results(self):
         resolver = model()

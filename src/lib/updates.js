@@ -26,7 +26,7 @@ export function groupUpdatesByDay(posts) {
   for (const post of [...posts].sort(newestFirst)) {
     const date = new Date(post.published_at);
     const valid = Number.isFinite(Date.parse(post.published_at));
-    const record = post.media_type === 'government_record';
+    const record = post.media_type === 'public_update';
     const parts = valid && record ? Object.fromEntries(new Intl.DateTimeFormat('en-US', {
       timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit',
     }).formatToParts(date).map(part => [part.type, part.value])) : null;

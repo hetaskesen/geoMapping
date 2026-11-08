@@ -19,20 +19,20 @@ class GovernmentWorkerTests(unittest.TestCase):
         self.db.execute('insert into auth.users(id) values(%s)', (self.owner,))
         self.db.execute("select set_config('request.jwt.claim.sub',%s,false)", (str(self.owner),))
         self.map = self.db.execute("insert into public.maps(owner_id,name) values(%s,'Government test') returning id", (self.owner,)).fetchone()['id']
-        self.source = self.db.execute('select public.add_ny_government_updates(%s) as id', (self.map,)).fetchone()['id']
+        self.source = self.db.execute('select public.add_public_updates(%s) as id', (self.map,)).fetchone()['id']
         self.db.execute("update public.government_imports set next_attempt_at=now()+interval '1 year' where source_id=%s", (self.source,))
         self.due()
-        self.doc = {'url': 'https://www.scnylegislature.us/record', 'title': 'Minutes',
-                    'record_date': date.today().isoformat(), 'date_basis': 'meeting_or_record_date',
-                    'text': 'Approved repairs in Riverhead.', 'kind': 'minutes',
-                    'counties': ['Suffolk'], 'provider': 'suffolk'}
+        self.doc = {'url': 'https://www.federalregister.gov/documents/record', 'title': 'Bridge project notice',
+                    'record_date': date.today().isoformat(), 'date_basis': 'publication_date',
+                    'text': 'Approved repairs in Riverhead.', 'kind': 'Notice',
+                    'geography': 'United States', 'provider': 'infrastructure'}
 
     def tearDown(self):
         self.db.execute('delete from auth.users where id=%s', (self.owner,))
         self.db.close()
 
     def due(self):
-        self.db.execute("update public.government_imports set next_attempt_at=now() where source_id=%s and provider_key='suffolk'", (self.source,))
+        self.db.execute("update public.government_imports set next_attempt_at=now() where source_id=%s and provider_key='infrastructure'", (self.source,))
 
     def process(self, documents):
         with patch('scripts.government_worker.OfficialClient', return_value=Mock()), \
@@ -46,8 +46,8 @@ class GovernmentWorkerTests(unittest.TestCase):
     def test_repeat_import_is_idempotent_and_queues_location_processing_once(self):
         self.assertTrue(self.process([self.doc]))
         message = self.messages()[0]
-        self.assertEqual(message['media_type'], 'government_record')
-        self.assertEqual(message['raw_json']['counties'], ['Suffolk'])
+        self.assertEqual(message['media_type'], 'public_update')
+        self.assertEqual(message['raw_json']['geography'], 'United States')
         self.due()
         self.assertTrue(self.process([self.doc]))
         self.assertEqual(len(self.messages()), 1)
@@ -67,6 +67,17 @@ class GovernmentWorkerTests(unittest.TestCase):
         count = self.db.execute('select count(*) as n from public.events e join public.messages m on m.id=e.message_id where m.source_id=%s', (self.source,)).fetchone()['n']
         self.assertEqual(count, 0)
 
+    def test_overlapping_topics_deduplicate_and_removing_topics_cleans_up(self):
+        self.process([self.doc])
+        self.db.execute("update public.government_imports set next_attempt_at=now() where source_id=%s and provider_key='funding'", (self.source,))
+        self.process([self.doc])
+        self.assertEqual(len(self.messages()), 1)
+        self.assertEqual(set(self.messages()[0]['raw_json']['provider_keys']), {'infrastructure', 'funding'})
+        self.db.execute("select public.add_public_updates(%s,array['funding'])", (self.map,))
+        self.assertEqual(len(self.messages()), 1)
+        self.db.execute("select public.add_public_updates(%s,array['environment'])", (self.map,))
+        self.assertEqual(self.messages(), [])
+
     def test_source_deleted_during_collection_is_not_resurrected(self):
         def remove(*args):
             self.db.execute('delete from public.sources where id=%s', (self.source,))
@@ -82,6 +93,6 @@ class GovernmentWorkerTests(unittest.TestCase):
         with patch('scripts.government_worker.OfficialClient', side_effect=OSError('test')), patch('builtins.print'):
             self.assertTrue(process_one(self.db))
         self.assertEqual(len(self.messages()), 1)
-        job = self.db.execute("select * from public.government_imports where source_id=%s and provider_key='suffolk'", (self.source,)).fetchone()
+        job = self.db.execute("select * from public.government_imports where source_id=%s and provider_key='infrastructure'", (self.source,)).fetchone()
         self.assertEqual(job['status'], 'failed')
         self.assertGreater(job['next_attempt_at'], job['checked_at'])

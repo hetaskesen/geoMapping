@@ -1,8 +1,50 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { supabase } from './lib/supabase.js';
-import registry from '../government/ny_counties.json';
+import registry from '../government/public_sources.json';
 
-const LABELS = { queued: 'Queued', running: 'Checking records', completed: 'API checked', partial: 'Partial coverage', needs_review: 'Needs review', failed: 'Collection failed' };
+const LABELS = { queued: 'Queued', running: 'Checking notices', completed: 'Checked', partial: 'Partial import', needs_review: 'Needs review', failed: 'Import failed' };
+
+export function PublicUpdatesDialog({ sourceId, onSubmit, onClose, busy }) {
+  const dialog = useRef(null);
+  const [topics, setTopics] = useState(registry.providers.map(provider => provider.key));
+  const [loading, setLoading] = useState(Boolean(sourceId));
+  const [error, setError] = useState('');
+  useEffect(() => {
+    dialog.current.showModal();
+  }, []);
+  useEffect(() => {
+    let active = true;
+    if (sourceId) supabase.from('government_imports').select('provider_key').eq('source_id', sourceId).then(result => {
+      if (!active) return;
+      if (result.error) setError(result.error.message);
+      else setTopics(result.data.map(job => job.provider_key));
+      setLoading(false);
+    });
+    return () => { active = false; };
+  }, [sourceId]);
+  return <dialog className="modal source-dialog" ref={dialog} onCancel={onClose} aria-labelledby="public-updates-title">
+    <form onSubmit={async event => {
+      event.preventDefault();
+      setError('');
+      try { await onSubmit(topics); } catch (failure) { setError(failure.message); }
+    }}>
+      <button type="button" className="place-close" onClick={onClose} aria-label="Close public updates">×</button>
+      <span className="eyebrow">UNITED STATES · NATIONWIDE</span>
+      <h2 id="public-updates-title">Get public updates</h2>
+      <p>Choose topics to follow from the Federal Register.</p>
+      <fieldset disabled={loading || busy}><legend>Topics</legend>
+        {registry.providers.map(provider => <label className="public-topic-option" key={provider.key}>
+          <input type="checkbox" checked={topics.includes(provider.key)} onChange={event => setTopics(previous => event.target.checked ? [...previous, provider.key] : previous.filter(key => key !== provider.key))} />
+          <span><strong>{provider.title}</strong><small>{provider.description}</small></span>
+        </label>)}
+      </fieldset>
+      <p className="muted">One source slot. Imports notices published in the last 30 days and checks daily while collection is running. This covers federal notices, rather than every government announcement. Updates without a named project location stay in the list.</p>
+      {sourceId && <p className="muted">Removing a topic stops its checks and removes updates supplied only by that topic.</p>}
+      {error && <p className="form-error" role="alert">{error}</p>}
+      <button className="button" disabled={busy || loading || !topics.length}>{busy ? 'Queuing…' : 'Import selected topics'}</button>
+    </form>
+  </dialog>;
+}
 
 export default function GovernmentUpdates({ sourceId, onRefresh }) {
   const [result, setResult] = useState({ jobs: [], error: '', locations: null });
@@ -18,6 +60,8 @@ export default function GovernmentUpdates({ sourceId, onRefresh }) {
           supabase.rpc('location_job_summary', { target_source: sourceId }),
         ]);
         if (active) setResult({ jobs: jobs.data || [], locations: locations.data, error: jobs.error?.message || locations.error?.message || '' });
+      } catch (error) {
+        if (active) setResult(previous => ({ ...previous, error: error.message }));
       } finally { pending = false; }
     };
     load();
@@ -25,25 +69,24 @@ export default function GovernmentUpdates({ sourceId, onRefresh }) {
     return () => { active = false; clearInterval(timer); };
   }, [sourceId]);
   const jobs = new Map(result.jobs.map(job => [job.provider_key, job]));
-  const counties = registry.providers.flatMap(provider => provider.counties.map(county => ({ county, provider, job: jobs.get(provider.key) })))
-    .sort((a, b) => a.county.localeCompare(b.county));
-  const checked = counties.filter(({ job }) => job?.checked_at).length;
-  return <section className="government-coverage" aria-label="New York government coverage">
-    <p>All 62 New York counties · NYC Council records cover the five NYC counties and are imported once.</p>
-    <p>Collects dated agendas, minutes and resolutions from the last 90 days, plus upcoming agendas within 30 days. Checks repeat daily while the worker runs.</p>
-    <p>Dates refer to meetings or records, rather than when they were published. A proposal does not establish approval. Countywide policies may have no map point.</p>
+  const providers = registry.providers.filter(provider => jobs.has(provider.key));
+  return <section className="government-coverage" aria-label="U.S. public update sources">
+    <p>United States · Federal Register project, funding and environmental notices.</p>
+    <p>Imports the last 30 days by publication date. Checks repeat daily. A proposal is not an approval; a grant opportunity is not an award.</p>
     {result.error && <p role="alert">{result.error}</p>}
-    <p role="status">{checked} / 62 counties checked · {result.jobs.reduce((sum, job) => sum + job.document_count, 0)} records found in latest checks</p>
+    <p role="status">{result.jobs.filter(job => job.checked_at).length} / {providers.length} topic feeds checked. Counts below may overlap when a notice matches multiple topics.</p>
     {result.locations && <p>Location processing: {result.locations.queued} queued · {result.locations.running} processing · {result.locations.completed} processed · {result.locations.failed} failed</p>}
-    <button className="button outline small" onClick={onRefresh}>Check government updates again</button>
-    <p className="muted">Partial coverage and needs review mean records may be missing. An empty result does not mean there were no government updates.</p>
-    <div className="government-county-list" tabIndex={0} aria-label="Coverage by county">{counties.map(({ county, provider, job }) =>
-      <details key={county}>
-        <summary>{county} <span>{LABELS[job?.status] || 'Awaiting queue'}</span></summary>
-        <p>{provider.key === 'nyc' ? 'Shared NYC Council coverage. Borough and community boards are not included.' : 'County-level meeting record discovery; towns and villages are not included.'}</p>
-        {job?.checked_at && <p>Last checked: {new Date(job.checked_at).toLocaleString()} · {job.document_count} records</p>}
-        {job?.detail && <p>{job.detail}</p>}
-        <a href={provider.url} target="_blank" rel="noreferrer">Official records website ↗</a>
-      </details>)}</div>
+    <button className="button outline small" disabled={!providers.length} onClick={() => onRefresh([...jobs.keys()])}>Check public updates again</button>
+    <p className="muted">Nationwide policies and updates without usable geography stay in Daily updates. Partial imports may omit notices or include only official titles and abstracts.</p>
+    <div className="public-source-list" tabIndex={0} aria-label="Sources by topic">{providers.map(provider => {
+      const job = jobs.get(provider.key);
+      return <details key={provider.key}>
+        <summary>{provider.title} <span>{LABELS[job.status]}</span></summary>
+        <p>{provider.description}</p>
+        {job.checked_at && <p>Last checked: {new Date(job.checked_at).toLocaleString()} · {job.document_count} notices in latest check</p>}
+        {job.detail && <p>{job.detail}</p>}
+        <a href={provider.url} target="_blank" rel="noreferrer">Browse official notices ↗</a>
+      </details>;
+    })}</div>
   </section>;
 }
