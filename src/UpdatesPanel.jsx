@@ -30,7 +30,7 @@ export default function UpdatesPanel({ sources, refreshKey, onRefresh, onShowLoc
         if (scope) {
           for (let offset = 0; offset < pages * PAGE_SIZE; offset += PAGE_SIZE) {
             const { data, error } = await supabase.from('messages')
-              .select('id,source_id,text,published_at,url,events(id,message_id,title,latitude,longitude,location_assessment),location_jobs(status,error)')
+              .select('id,source_id,text,published_at,url,media_type,events(id,message_id,title,latitude,longitude,location_assessment),location_jobs(status,error)')
               .in('source_id', scope.split(',')).order('published_at', { ascending: false })
               .order('id', { ascending: false }).range(offset, offset + PAGE_SIZE - 1);
             if (error) throw error;
@@ -65,7 +65,7 @@ export default function UpdatesPanel({ sources, refreshKey, onRefresh, onShowLoc
     <div className="updates-sections" role="group" aria-label="Update sections">{UPDATE_SECTIONS.map(([key, title]) =>
       <button key={key} aria-pressed={section === key} onClick={() => setSection(key)}>{title}
         <span>{sourcePosts.filter(post => key === 'all' || updateSection(post) === key).length}</span></button>)}</div>
-    <p className="updates-caption">Newest sent first · Dates in your time zone</p>
+    <p className="updates-caption">Newest first · Government records use meeting or record dates; other sources use publication dates</p>
     <p className="updates-caption">{SECTION_NOTES[section]}</p>
     {result.error && <p className="form-error" role="alert">Updates could not refresh: {result.error}</p>}
     <div className="updates-scroll" tabIndex={0} aria-label="Messages by sent date" aria-busy={result.loading}>
@@ -80,8 +80,9 @@ export default function UpdatesPanel({ sources, refreshKey, onRefresh, onShowLoc
           const label = UPDATE_SECTIONS.find(([key]) => key === bucket)[1];
           return <article key={post.id} className="update-card">
             <div className="update-meta"><strong>{sourceNames.get(post.source_id) || 'Source'}</strong>
-              <time dateTime={post.published_at}>{Number.isFinite(Date.parse(post.published_at)) ? new Date(post.published_at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : 'Unknown time'}</time></div>
+              <time dateTime={post.published_at}>{post.media_type === 'government_record' ? 'Meeting / record date' : Number.isFinite(Date.parse(post.published_at)) ? new Date(post.published_at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : 'Unknown time'}</time></div>
             <span className={`update-badge update-${bucket}`}>{label}</span>
+            {(post.events || []).some(event => event.location_assessment?.time_status === 'planned') && <p className="update-note">Includes planned or proposed activity; approval or completion is not established.</p>}
             <p className="update-text">{post.text || 'Media post without a text caption.'}</p>
             {bucket === 'general' && <p className="update-note">No mapped event location is recorded for this message.</p>}
             {job?.status === 'failed' && <p className="update-note">Location processing needs attention. {job.error}</p>}
@@ -89,7 +90,7 @@ export default function UpdatesPanel({ sources, refreshKey, onRefresh, onShowLoc
             <div className="update-actions">
               {mapped.map(event => <button key={event.id} onClick={() => onShowLocation(eventMapPoint({ ...event, messages: post }))}>
                 Show {event.location_assessment?.mention || 'location'}</button>)}
-              {post.url?.startsWith('https://t.me/') && <a href={post.url} target="_blank" rel="noreferrer">Original post ↗</a>}
+              {post.url?.startsWith('https://') && <a href={post.url} target="_blank" rel="noreferrer">Original source ↗</a>}
             </div>
           </article>;
         })}

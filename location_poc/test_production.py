@@ -31,6 +31,13 @@ def model():
 
 
 class ResolverTests(unittest.TestCase):
+    def test_planned_government_activity_can_be_included_with_explicit_note(self):
+        data = extraction()
+        data['events'][0]['time_status'] = 'planned'
+        row = prepare_events({'text': TEXT}, data, lambda _: [CANDIDATE], model(), include_planned=True)[0]
+        self.assertEqual(row['location_assessment']['time_status'], 'planned')
+        self.assertIn('approval or completion is not established', row['location_assessment']['note'])
+
     def test_qeshm_island_strike_resolves_natural_feature_not_same_named_city(self):
         text = "Tasnim: Two missiles have struck Iran's Qeshm Island."
         data = {'events': [{'summary': 'Missiles struck Qeshm Island', 'evidence': text,
@@ -171,6 +178,18 @@ class WorkerIntegrationTests(unittest.TestCase):
         self.assertEqual(self.job()['status'], 'completed')
         self.assertEqual(self.db.execute('select count(*) as n from public.events where message_id=%s', (self.message,)).fetchone()['n'], 1)
         resolver.assert_called_once()
+
+    def test_government_record_includes_planned_activity_and_date_provenance(self):
+        self.db.execute("update public.messages set media_type='government_record' where id=%s", (self.message,))
+        resolver = model()
+        data = extraction()
+        data['events'][0]['time_status'] = 'planned'
+        resolver.return_value = data
+        process_one(self.db, resolver, lambda _: [CANDIDATE])
+        assessment = self.db.execute('select location_assessment from public.events where message_id=%s', (self.message,)).fetchone()['location_assessment']
+        self.assertEqual(assessment['time_status'], 'planned')
+        self.assertEqual(assessment['date_basis'], 'meeting_or_record_date')
+        self.assertEqual(resolver.call_args.kwargs['date_basis'], 'meeting_or_record_date')
 
     def test_edit_invalidates_old_events_and_blocks_inflight_stale_results(self):
         resolver = model()

@@ -30,10 +30,19 @@ function locationPopup(group) {
     const meta = document.createElement('p');
     meta.className = 'location-popup-meta';
     meta.textContent = [report.sourceTitle, Number.isFinite(Date.parse(report.reportedAt))
-      ? new Date(report.reportedAt).toLocaleString() : 'Date unavailable'].filter(Boolean).join(' · ');
+      ? report.assessment?.date_basis === 'meeting_or_record_date'
+        ? new Date(report.reportedAt).toLocaleDateString(undefined, { timeZone: 'America/New_York' })
+        : new Date(report.reportedAt).toLocaleString()
+      : 'Date unavailable'].filter(Boolean).join(' · ');
     const title = document.createElement('strong');
     title.textContent = report.labels.join('\n');
     article.append(meta, title);
+    if (report.assessment?.time_status === 'planned') {
+      const planned = document.createElement('p');
+      planned.className = 'location-popup-note';
+      planned.textContent = 'Planned or proposed activity; approval or completion is not established.';
+      article.append(planned);
+    }
     if (report.text) {
       const text = document.createElement('p');
       text.className = 'location-popup-text';
@@ -47,12 +56,12 @@ function locationPopup(group) {
     description.textContent = report.descriptions.join('\n\n');
     details.append(summary, description);
     article.append(details);
-    if (report.sourceUrl?.startsWith('https://t.me/')) {
+    if (report.sourceUrl?.startsWith('https://')) {
       const link = document.createElement('a');
       link.href = report.sourceUrl;
       link.target = '_blank';
       link.rel = 'noreferrer';
-      link.textContent = 'Original post ↗';
+      link.textContent = 'Original source ↗';
       article.append(link);
     }
     list.append(article);

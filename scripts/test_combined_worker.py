@@ -68,8 +68,8 @@ class CombinedWorkerTests(unittest.IsolatedAsyncioTestCase):
                 patch('scripts.combined_worker.run_combined', new_callable=AsyncMock) as combined, \
                 patch('scripts.telegram_worker.run', new_callable=AsyncMock) as imports, patch('builtins.print'):
             await run_configured_worker(args)
-        imports.assert_awaited_once_with(args)
-        combined.assert_not_awaited()
+        imports.assert_not_awaited()
+        combined.assert_awaited_once_with(args)
 
     async def test_failed_extraction_restarts_without_stopping_imports(self):
         imports = Child()
@@ -113,11 +113,13 @@ class CombinedWorkerTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(commands[0][-1], '--once')
                 self.assertIn('--imports-only', commands[0])
             return Child(0)
-        with patch('scripts.combined_worker.asyncio.create_subprocess_exec', side_effect=spawn):
+        with patch('scripts.combined_worker.asyncio.create_subprocess_exec', side_effect=spawn), \
+                patch.dict('os.environ', {'OPENAI_API_KEY': 'test-key', 'OPENAI_MODEL': 'test-model', 'GEONAMES_DATABASE': 'test.sqlite3'}):
             await run_combined(SimpleNamespace(once=True, refresh_interval=300))
-        self.assertEqual(len(commands), 2)
-        self.assertIn('--bootstrap-gazetteer', commands[1])
-        self.assertTrue(commands[1][1].endswith('location_worker.py'))
+        self.assertEqual(len(commands), 3)
+        self.assertTrue(commands[1][1].endswith('government_worker.py'))
+        self.assertIn('--bootstrap-gazetteer', commands[2])
+        self.assertTrue(commands[2][1].endswith('location_worker.py'))
 
     async def test_one_shot_import_failure_does_not_start_extraction(self):
         with patch('scripts.combined_worker.asyncio.create_subprocess_exec', new_callable=AsyncMock, return_value=Child(1)) as spawn:

@@ -58,6 +58,12 @@ A newly reported completed incident is current even when described in past tense
 Qeshm Island hit a launcher'). Historical means explicitly past background or
 retrospective events, not simply an incident that has already happened.
 Do not supply coordinates, confidence percentages, or facts absent from the message.
+For government meeting records, distinguish proposals and agenda items from
+recorded decisions. A proposal is planned, not approved or completed. Preserve
+the recorded action (for example, referred, adopted or rejected) in the summary.
+Locate the project or affected place when explicitly named, not the meeting
+venue, sponsoring official's district, or the organization's address. Countywide
+policy has no precise incident site. Do not infer one from source jurisdiction.
 """
 
 
@@ -103,10 +109,11 @@ class OpenAIExtractor:
         if not self.key:
             raise ValueError("Set OPENAI_API_KEY in your environment")
 
-    def __call__(self, text, published_at=None):
+    def __call__(self, text, published_at=None, date_basis='publication'):
         instructions = INSTRUCTIONS
         if published_at is not None:
-            instructions += '\nReport publication timestamp: ' + published_at
+            instructions += ('\nMeeting or record date (storage time is not a publication timestamp): '
+                             if date_basis == 'meeting_or_record_date' else '\nReport publication timestamp: ') + published_at
         data = self.request(text, SCHEMA, instructions)
         try:
             return validate_extraction(data, text)

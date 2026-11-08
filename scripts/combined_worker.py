@@ -1,5 +1,6 @@
 """Run Telegram retrieval and location extraction in one supervised service."""
 import asyncio
+import os
 import signal
 import sys
 from pathlib import Path
@@ -69,9 +70,13 @@ async def run_combined(args):
     imports = [sys.executable, str(ROOT / 'scripts/telegram_worker.py'), '--imports-only',
                '--refresh-interval', str(args.refresh_interval)]
     locations = [sys.executable, str(ROOT / 'scripts/location_worker.py'), '--bootstrap-gazetteer']
+    government = [sys.executable, str(ROOT / 'scripts/government_worker.py')]
+    services = [('Telegram imports', imports), ('Government imports', government)]
+    if all(os.environ.get(key) for key in ('OPENAI_API_KEY', 'OPENAI_MODEL', 'GEONAMES_DATABASE')):
+        services.append(('Location extraction', locations))
     if args.once:
         # A one-shot import commits messages before the one-shot location pass.
-        for name, command in (('Telegram imports', imports), ('Location extraction', locations)):
+        for name, command in services:
             child = await asyncio.create_subprocess_exec(*command, '--once', cwd=ROOT)
             try:
                 code = await child.wait()
@@ -84,9 +89,8 @@ async def run_combined(args):
     loop = asyncio.get_running_loop()
     for signum in (signal.SIGTERM, signal.SIGINT):
         loop.add_signal_handler(signum, stop.set)
-    print('Combined worker ready: Telegram imports and location extraction share this service.', flush=True)
-    tasks = [asyncio.create_task(run_service(name, command, stop)) for name, command in (
-        ('Telegram imports', imports), ('Location extraction', locations))]
+    print('Combined worker ready: ' + ', '.join(name for name, _ in services) + '.', flush=True)
+    tasks = [asyncio.create_task(run_service(name, command, stop)) for name, command in services]
     try:
         await asyncio.gather(*tasks)
     finally:

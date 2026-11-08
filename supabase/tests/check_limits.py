@@ -14,6 +14,7 @@ import tempfile
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--telegram', action='store_true', help='Also run mocked Telegram API/worker integration tests (use the project venv)')
+parser.add_argument('--government', action='store_true', help='Also run government import and location worker integration tests')
 args = parser.parse_args()
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -46,12 +47,16 @@ with tempfile.TemporaryDirectory(prefix='geomapper-quota-') as directory:
         ''')
         for path in sorted((ROOT / 'supabase/migrations').glob('*.sql')):
             sql(path.read_text())
-        for file in ['ownership.sql', 'limits.sql', 'telegram_imports.sql']:
+        for file in ['ownership.sql', 'limits.sql', 'telegram_imports.sql', 'government_imports.sql']:
             sql((ROOT / 'supabase/tests' / file).read_text())
             print(f'{file}: passed')
         if args.telegram:
             environment = dict(os.environ, DATABASE_URL=f'host={temp} port=55439 dbname=postgres')
             result = run([sys.executable, '-m', 'unittest', 'backend.test_telegram', '-v'], cwd=ROOT, env=environment)
+            print(result.stderr.strip())
+        if args.government:
+            environment = dict(os.environ, DATABASE_URL=f'host={temp} port=55439 dbname=postgres')
+            result = run([sys.executable, '-m', 'unittest', 'government.test_worker', 'location_poc.test_production', '-v'], cwd=ROOT, env=environment)
             print(result.stderr.strip())
         owner = '44444444-4444-4444-8444-444444444444'
         sql(f"insert into auth.users(id) values ('{owner}');")

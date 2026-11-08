@@ -1918,3 +1918,11 @@ td {
 .telegram-connection label { display: grid; gap: 6px; margin-bottom: 12px; font-size: 13px; }
 .telegram-connection input { width: 100%; min-width: 0; padding: 9px; border: 1px solid var(--muted); border-radius: 6px; background: var(--background); color: var(--text); }
 .telegram-connection .reset-button { display: block; margin-top: 10px; }
+/* Government source coverage stays scrollable within the existing map panel. */
+.government-source-card { max-height: 75vh; overflow-y: auto; }
+.government-coverage { font-size: 13px; line-height: 1.5; }
+.government-county-list { max-height: 280px; overflow-y: auto; margin-top: 12px; }
+.government-county-list details { padding: 9px 0; border-bottom: 1px solid var(--border, #ddd); }
+.government-county-list summary { cursor: pointer; }
+.government-county-list summary span { display: block; margin-left: 15px; font-size: 11px; opacity: .75; }
+.government-source-button { margin-top: 14px; }

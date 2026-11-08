@@ -102,6 +102,8 @@ def prepare_events(message, extraction, geocode, model, include_planned=False):
                 else 'Location unresolved; no incident point selected. Approximate descriptions require a supplied boundary.')
         if event['assertion'] == 'uncertain' or event['time_status'] == 'unknown':
             note += ' Event assertion or timing also requires review.'
+        if event['time_status'] == 'planned':
+            note += ' Proposed or planned activity; approval or completion is not established.'
         assessment = {'percent': None, 'calibrated': False, 'precision': place['precision'],
                       'note': note, 'version': VERSION, 'model': model.model,
                       'mention': place['mention'], 'evidence': place['evidence'],

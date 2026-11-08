@@ -58,16 +58,23 @@ def process_one(db, model, geocode):
               and next_attempt_at<=now() order by next_attempt_at,message_id limit 1) due,
              public.messages m
         where j.message_id=due.message_id and m.id=j.message_id and j.status='queued'
-        returning j.*,m.text,m.published_at,m.url""").fetchone()
+        returning j.*,m.text,m.published_at,m.url,m.media_type""").fetchone()
     if not job:
         return False
     try:
         if len(job['text']) > 20000:
             raise ValueError('Message exceeds extraction size limit')
-        extraction = validate_extraction(model(job['text'], published_at=job['published_at'].isoformat()), job['text']) if job['text'].strip() else {'events': []}
+        government = job.get('media_type') == 'government_record'
+        context = {'published_at': job['published_at'].isoformat()}
+        if government:
+            context['date_basis'] = 'meeting_or_record_date'
+        extraction = validate_extraction(model(job['text'], **context), job['text']) if job['text'].strip() else {'events': []}
         if len(extraction['events']) > 30 or sum(len(e['places']) for e in extraction['events']) > 100:
             raise ValueError('Extraction exceeds event limit')
-        rows = prepare_events(job, extraction, geocode, model)
+        rows = prepare_events(job, extraction, geocode, model, include_planned=government)
+        if government:
+            for row in rows:
+                row['location_assessment']['date_basis'] = 'meeting_or_record_date'
         saved = complete_job(db, job, rows)
         if saved:
             mapped = sum(row['latitude'] is not None and row['longitude'] is not None for row in rows)
@@ -79,7 +86,8 @@ def process_one(db, model, geocode):
             excluded = {}
             for event in extraction['events']:
                 category = ('denied' if event['assertion'] == 'denied' else
-                            event['time_status'] if event['time_status'] in ('historical', 'planned') else
+                            event['time_status'] if event['time_status'] == 'historical' or
+                            (event['time_status'] == 'planned' and not government) else
                             'no_event_site' if not any(p['role'] == 'event_site' for p in event['places']) else None)
                 if category:
                     excluded[category] = excluded.get(category, 0) + 1

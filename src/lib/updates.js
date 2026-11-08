@@ -26,9 +26,14 @@ export function groupUpdatesByDay(posts) {
   for (const post of [...posts].sort(newestFirst)) {
     const date = new Date(post.published_at);
     const valid = Number.isFinite(Date.parse(post.published_at));
-    const key = valid ? `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}` : 'undated';
+    const record = post.media_type === 'government_record';
+    const parts = valid && record ? Object.fromEntries(new Intl.DateTimeFormat('en-US', {
+      timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit',
+    }).formatToParts(date).map(part => [part.type, part.value])) : null;
+    const key = valid ? parts ? `${parts.year}-${parts.month}-${parts.day}`
+      : `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}` : 'undated';
     if (!days.has(key)) days.set(key, { key, label: valid
-      ? date.toLocaleDateString(undefined, { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' })
+      ? date.toLocaleDateString(undefined, { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric', ...(record ? { timeZone: 'America/New_York' } : {}) })
       : 'Date unavailable', posts: [] });
     days.get(key).posts.push(post);
   }

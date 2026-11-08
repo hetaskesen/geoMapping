@@ -1,5 +1,6 @@
 import TelegramConnection from './TelegramConnection.jsx';
 import TelegramMessages from './TelegramMessages.jsx';
+import GovernmentUpdates from './GovernmentUpdates.jsx';
 import UpdatesPanel from './UpdatesPanel.jsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import './App.css';
@@ -324,7 +325,7 @@ function Workspace({ notify, plan }) {
         const current = savedMaps.find(item => item.id === mapId) || savedMaps[0];
         let savedSources = []; let savedEvents = [];
         if (current) {
-          const { data, error } = await supabase.from('sources').select('id,title,url,status').eq('map_id', current.id).order('created_at');
+          const { data, error } = await supabase.from('sources').select('id,title,url,status,kind').eq('map_id', current.id).order('created_at');
           if (error) throw error;
           savedSources = data;
           if (data.length) {
@@ -407,6 +408,17 @@ function Workspace({ notify, plan }) {
     } catch (error) { setSourceError(error.message); }
     finally { setBusy(false); }
   };
+  const getGovernmentUpdates = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const { data, error } = await supabase.rpc('add_ny_government_updates', { target_map: mapId });
+      if (error) throw error;
+      setSelectedId(data); setReload(value => value + 1);
+      notify('New York government records queued for all 62 counties. Select the source to review coverage.');
+    } catch (error) { notify(error.message); }
+    finally { setBusy(false); }
+  };
   if (loading && !mapId) return <main className="gate section-wrap" role="status">Loading your maps and sources…</main>;
   if (loadError) return <main className="gate section-wrap"><p role="alert">{loadError}</p><button className="button" onClick={() => setReload(value => value + 1)}>Retry</button></main>;
   if (!mapId) return <main className="gate section-wrap"><h1>Create your first map.</h1><p>Your map and sources will be saved to your account.</p><button className="button" disabled={busy} onClick={createMap}>{busy ? 'Creating…' : 'Create map'}</button></main>;
@@ -418,16 +430,18 @@ function Workspace({ notify, plan }) {
       <TelegramConnection onConnectedChange={setTelegramConnected} />
       <div className="source-heading"><h3>Your sources</h3><span>{sources.length} / {sourceLimit === Infinity ? '∞' : sourceLimit}</span></div>
       <div className="source-list">{sources.map((item, index) => <button key={item.id} className={`source-item ${selectedId === item.id ? 'selected' : ''}`} onClick={() => setSelectedId(item.id)}><span className="source-number">{String(index + 1).padStart(2, '0')}</span><span><strong>{item.title}</strong><small>{item.status === 'imported' ? 'Imported' : item.status === 'failed' ? 'Import failed' : 'Awaiting collection'}</small></span></button>)}</div>
-      {sources.length === 0 && <p className="source-empty">Add links to the Telegram channels or groups you have chosen to trust.</p>}
+      {sources.length === 0 && <p className="source-empty">Get New York government updates or add a Telegram channel you trust.</p>}
       <button className="add-source" onClick={() => { setSourceError(''); setAdding(true); }} disabled={busy || !telegramConnected || sources.length >= sourceLimit}><Icon name="plus" size={16} /> Add a Telegram source</button>
-      <small className="source-limit">{plan === 'Free' ? 'Free plan · up to 3 Telegram sources.' : `${plan} · unlimited saved sources.`}</small>
+      <small className="source-limit">{plan === 'Free' ? 'Free plan · up to 3 sources.' : `${plan} · unlimited saved sources.`}</small>
+      <button className="add-source government-source-button" disabled={busy || (!sources.some(item => item.kind === 'ny_government') && sources.length >= sourceLimit)} onClick={getGovernmentUpdates}><Icon name="plus" size={16} /> Get government updates</button>
+      <small className="source-limit">New York · all 62 counties · one source slot · no Telegram connection needed</small>
       <div className="sidebar-bottom"><div><Icon name="layers" size={18} /><span>{plan}</span></div><p className="muted">Imported reports are processed when the location worker is running.</p><a href="#plans">Manage plan <span>↗</span></a><button className="sharing-info" disabled={!canShare} title={canShare ? 'Share your map' : 'Sharing requires Individual or Business Premium'} onClick={() => { if (canShare) setShowSharing(true); }}>{canShare ? 'Share map' : 'Sharing · Premium only'} <Icon name="arrow" size={14} /></button><div className="privacy">Private map · no shared link yet</div></div>
     </aside>
     <section className="map-workspace" aria-label="Map workspace">
       <div className="map-toolbar"><button className="icon-button" aria-label={collapsed ? 'Expand sources' : 'Collapse sources'} onClick={() => setCollapsed(!collapsed)}><Icon name="layers" /></button><div className="map-breadcrumb">My maps <span>/</span><strong>{name || 'Untitled map'}</strong></div><button className="tutorial-button" onClick={() => setShowHelp(!showHelp)}>ⓘ Tutorial</button><button className="button outline small" disabled={!canShare} title={canShare ? 'Share your map' : 'Sharing requires Individual or Business Premium'} onClick={() => { if (canShare) setShowSharing(true); }}>{canShare ? 'Share map' : 'Sharing · Premium only'}</button></div>
       <div className="workspace-content"><div className="map-canvas"><MapGraphic key={mapId} interactive points={points} focusRequest={focusRequest} /><div className="map-status">{counts.messages} messages on map · {counts.positions} locations <button onClick={() => setReload(value => value + 1)}>Refresh</button></div>
         {!events.length && <div className="event-empty map-empty-summary"><Icon name="map" size={30} /><h2>{sources.length ? 'Your sources are saved.' : 'Start with sources you trust.'}</h2><p>{sources.length ? 'No event locations yet. Select a source to check import and location processing progress.' : 'Connect your Telegram account in the sidebar, then add a channel to import messages.'}</p>{!sources.length && <button className="button small" disabled={!telegramConnected} onClick={() => { setSourceError(''); setAdding(true); }}>Add your first Telegram source <Icon name="plus" size={16} /></button>}</div>}
-        {source && <div className="place-card"><button className="place-close" aria-label="Close source details" onClick={() => setSelectedId(null)}><Icon name="close" size={16} /></button><span className="eyebrow">SELECTED SOURCE</span><h3>{source.title}</h3><a className="source-url" href={source.url} target="_blank" rel="noreferrer">Open source ↗</a><TelegramMessages key={source.id} sourceId={source.id} /><button className="reset-button" disabled={busy} onClick={() => removeSource(source.id)}>Remove source</button></div>}
+        {source && <div className={`place-card ${source.kind === 'ny_government' ? 'government-source-card' : ''}`}><button className="place-close" aria-label="Close source details" onClick={() => setSelectedId(null)}><Icon name="close" size={16} /></button><span className="eyebrow">SELECTED SOURCE</span><h3>{source.title}</h3><a className="source-url" href={source.url} target="_blank" rel="noreferrer">Open source ↗</a>{source.kind === 'ny_government' ? <GovernmentUpdates key={source.id} sourceId={source.id} onRefresh={getGovernmentUpdates} /> : <TelegramMessages key={source.id} sourceId={source.id} />}<button className="reset-button" disabled={busy} onClick={() => removeSource(source.id)}>Remove source</button></div>}
 
       </div>
       <UpdatesPanel key={`${mapId}:${sources.map(source => source.id).sort().join(',')}`} sources={sources} refreshKey={reload}

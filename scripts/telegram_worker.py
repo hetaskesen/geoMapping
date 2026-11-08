@@ -185,13 +185,13 @@ async def run(args):
 
 async def run_configured_worker(args):
     location_settings = ('OPENAI_API_KEY', 'OPENAI_MODEL', 'GEONAMES_DATABASE')
-    if not args.imports_only and all(os.environ.get(key) for key in location_settings):
+    if not args.imports_only:
+        missing = ', '.join(key for key in location_settings if not os.environ.get(key))
+        if missing:
+            print(f'Location extraction disabled; missing settings: {missing}. Telegram and government imports will continue.', flush=True)
         from scripts.combined_worker import run_combined
         await run_combined(args)
     else:
-        if not args.imports_only:
-            missing = ', '.join(key for key in location_settings if not os.environ.get(key))
-            print(f'Location extraction disabled; missing settings: {missing}. Telegram imports will continue.', flush=True)
         await run(args)
 
 
