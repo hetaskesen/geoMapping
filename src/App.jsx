@@ -2,6 +2,7 @@ import TelegramConnection from './TelegramConnection.jsx';
 import TelegramMessages from './TelegramMessages.jsx';
 import GovernmentUpdates, { PublicUpdatesDialog } from './GovernmentUpdates.jsx';
 import UpdatesPanel from './UpdatesPanel.jsx';
+import { historyDaysForSource, sourceHistoryFilter } from './lib/sourceHistory.js';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import './App.css';
 import MapGraphic from './MapGraphic.jsx';
@@ -116,9 +117,9 @@ function App() {
   };
   const navigation = accountPage ? [['workspace', 'Workspace'], ['settings', 'Settings'], ['plans', 'Plans']] : links;
   return <div className={`app ${workspace ? 'workspace-app' : ''} ${accountPage ? 'account-app' : ''}`} style={Object.fromEntries(Object.entries(theme).map(([key, value]) => [`--${key}`, value]))}>
-    <header className="site-header"><a className="brand" href="#home"><span className="brand-icon"><Icon name="layers" size={25} /></span>Geo Mapper<span className="brand-dot">.</span></a>
+    <header className="site-header">{!workspace && <a className="brand" href="#home"><span className="brand-icon"><Icon name="layers" size={25} /></span>Geo Mapper<span className="brand-dot">.</span></a>}
       <nav aria-label="Main navigation">{navigation.map(([id, label]) => <a key={id} className={page === id ? 'active' : ''} href={`#${id}`}>{label}</a>)}</nav>
-      <div className="header-actions">{user ? <><a className={`text-link ${accountPage ? '' : 'workspace-link'}`} href={accountPage ? "#plans" : "#workspace"}>{accountPage ? currentPlan : "My workspace"}</a><details className="account"><summary>{user.name.split(' ')[0]} <Icon name="chevron" size={14} /></summary><div className="dropdown"><a href="#settings">Settings</a><a href="#plans">Manage plan</a><button onClick={logout}>Log out</button></div></details></> : <><a className="text-link" href="#login">Log in</a><a className="button small" href="#signup">Get started <Icon name="arrow" size={15} /></a></>}</div>
+      <div className="header-actions">{user ? <><a className={`text-link ${accountPage ? '' : 'workspace-link'}`} href={accountPage ? "#plans" : "#workspace"}>{accountPage ? currentPlan : "My workspace"}</a><details className="account"><summary>{user.name.split(' ')[0]} <Icon name="chevron" size={14} /></summary><div className="dropdown"><a href="#home">Overview</a><a href="#settings">Settings</a><a href="#plans">Manage plan</a><button onClick={logout}>Log out</button></div></details></> : <><a className="text-link" href="#login">Log in</a><a className="button small" href="#signup">Get started <Icon name="arrow" size={15} /></a></>}</div>
     </header>
     {accountError && <p className="section-wrap" role="alert">{accountError}</p>}
     {authLoading && <p className="section-wrap" role="status">Loading your account…</p>}
@@ -289,6 +290,12 @@ function Colors({
           notify('Restored the Harbor palette.');
         }}>↺ Reset to default palette</button></div><aside className="preview-card"><span className="eyebrow">LIVE PREVIEW</span><div className="mini-map"><MapGraphic /></div><h3>A fresh perspective.</h3><p>Your palette is applied to every page, in real time.</p><div className="button-row"><a href="#home" className="button small">Explore <Icon name="arrow" size={15} /></a><span className="preview-tag">Source report</span></div></aside></div><p className="muted palette-note">Colors are saved on this device. Export the CSS file when you’ve found your palette.</p></main>;
 }
+function HistorySelect({ value, onChange, label, free }) {
+  return <select className="source-history-select" aria-label={label} title={label} value={value} onChange={event => onChange(Number(event.target.value))}>
+    {value === 'mixed' && <option value="mixed" disabled>Custom</option>}
+    {[1, 3, 7, 14, ...(free ? [] : [30, 0])].map(days => <option key={days} value={days}>{days ? `${days} ${days === 1 ? 'day' : 'days'}` : 'All history'}</option>)}
+  </select>;
+}
 function Workspace({ notify, plan }) {
   const canShare = canShareMap(plan);
   const sourceLimit = plan === 'Free' ? 3 : Infinity;
@@ -311,13 +318,17 @@ function Workspace({ notify, plan }) {
   const [sourceError, setSourceError] = useState('');
   const [focusRequest, setFocusRequest] = useState(null);
   const [historyDays, setHistoryDays] = useState(14);
-  const effectiveDays = plan === 'Free' ? Math.min(historyDays || 14, 14) : historyDays;
+  const [sourceHistoryDays, setSourceHistoryDays] = useState({});
+  const freeHistory = plan === 'Free';
+  const effectiveDays = historyDaysForSource('', historyDays, {}, freeHistory);
+  const sourceDayValues = sources.map(item => historyDaysForSource(item.id, historyDays, sourceHistoryDays, freeHistory));
+  const allHistoryValue = new Set(sourceDayValues).size > 1 ? 'mixed' : (sourceDayValues[0] ?? effectiveDays);
   const [historyNow, setHistoryNow] = useState(() => Date.now());
   useEffect(() => {
     const timer = setInterval(() => setHistoryNow(Date.now()), 60000);
     return () => clearInterval(timer);
   }, []);
-  const since = effectiveDays ? new Date(historyNow - effectiveDays * 86400000).toISOString() : null;
+  const historyFilter = sourceHistoryFilter(sources, historyDays, sourceHistoryDays, freeHistory, historyNow);
   const points = useMemo(() => events.map(event => ({ ...eventMapPoint(event),
     sourceTitle: sources.find(source => source.id === event.messages?.source_id)?.title })), [events, sources]);
   const source = sources.find(item => item.id === selectedId);
@@ -328,7 +339,7 @@ function Workspace({ notify, plan }) {
     const load = async () => {
       if (pending) return;
       pending = true;
-      setLoading(true); setLoadError('');
+      setLoadError('');
       try {
         const { data: savedMaps, error: mapError } = await supabase.from('maps').select('id,name').order('created_at');
         if (mapError) throw mapError;
@@ -344,7 +355,7 @@ function Workspace({ notify, plan }) {
               const { data: batch, error: eventError } = await supabase.from('events')
                 .select('*,messages!inner(source_id,text,url,published_at,media_type)')
                 .in('messages.source_id', data.map(item => item.id))
-                .gte('messages.published_at', since || '1970-01-01T00:00:00.000Z').order('id').range(offset, offset + 499);
+                .or(sourceHistoryFilter(data, historyDays, sourceHistoryDays, plan === 'Free', historyNow), { referencedTable: 'messages' }).order('id').range(offset, offset + 499);
               if (eventError) throw eventError;
               savedEvents.push(...batch);
               if (batch.length < 500) break;
@@ -364,7 +375,7 @@ function Workspace({ notify, plan }) {
     load();
     const timer = setInterval(() => { if (!document.hidden) load(); }, 15000);
     return () => { active = false; clearInterval(timer); };
-  }, [mapId, reload, since]);
+  }, [mapId, reload, historyDays, sourceHistoryDays, plan, historyNow]);
   const createMap = async () => {
     if (busy) return;
     setBusy(true);
@@ -441,7 +452,11 @@ function Workspace({ notify, plan }) {
       {maps.length > 1 && <label>Map<select value={mapId} onChange={e => { setSelectedId(null); setFocusRequest(null); setMapId(e.target.value); }}>{maps.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>}
       <TelegramConnection onConnectedChange={setTelegramConnected} />
       <div className="source-heading"><h3>Your sources</h3><span>{sources.length} / {sourceLimit === Infinity ? '∞' : sourceLimit}</span></div>
-      <div className="source-list">{sources.map((item, index) => <button key={item.id} className={`source-item ${selectedId === item.id ? 'selected' : ''}`} onClick={() => setSelectedId(item.id)}><span className="source-number">{String(index + 1).padStart(2, '0')}</span><span><strong>{item.title}</strong><small>{item.status === 'imported' ? 'Imported' : item.status === 'failed' ? 'Import failed' : 'Awaiting collection'}</small></span></button>)}</div>
+      {sources.length > 0 && <div className="source-history-all"><span>All sources</span><HistorySelect value={allHistoryValue} free={freeHistory} label="Days of updates for all sources" onChange={days => { setHistoryDays(days); setSourceHistoryDays({}); setFocusRequest(null); }} /></div>}
+      <div className="source-list">{sources.map((item, index) => <div className="source-row" key={item.id}>
+        <button className={`source-item ${selectedId === item.id ? 'selected' : ''}`} onClick={() => setSelectedId(item.id)}><span className="source-number">{String(index + 1).padStart(2, '0')}</span><span><strong>{item.title}</strong><small>{item.status === 'imported' ? 'Imported' : item.status === 'failed' ? 'Import failed' : 'Awaiting collection'}</small></span></button>
+        <HistorySelect value={historyDaysForSource(item.id, historyDays, sourceHistoryDays, freeHistory)} free={freeHistory} label={`Days of updates for ${item.title}`} onChange={days => { setSourceHistoryDays(previous => ({ ...previous, [item.id]: days })); setFocusRequest(null); }} />
+      </div>)}</div>
       {sources.length === 0 && <p className="source-empty">Get U.S. public updates or add a Telegram channel you trust.</p>}
       <button className="add-source" onClick={() => { setSourceError(''); setAdding(true); }} disabled={busy || !telegramConnected || sources.length >= sourceLimit}><Icon name="plus" size={16} /> Add a Telegram source</button>
       <small className="source-limit">{plan === 'Free' ? 'Free plan · up to 3 sources.' : `${plan} · unlimited saved sources.`}</small>
@@ -451,15 +466,12 @@ function Workspace({ notify, plan }) {
     </aside>
     <section className="map-workspace" aria-label="Map workspace">
       <div className="map-toolbar"><button className="icon-button" aria-label={collapsed ? 'Expand sources' : 'Collapse sources'} title={collapsed ? 'Expand sources' : 'Collapse sources'} aria-expanded={!collapsed} aria-controls="workspace-sources" onClick={() => setCollapsed(!collapsed)}><Icon name={collapsed ? 'expand' : 'collapse'} /></button><div className="map-breadcrumb">My maps <span>/</span><strong>{name || 'Untitled map'}</strong></div><button className="tutorial-button" onClick={() => setShowHelp(!showHelp)}>ⓘ Tutorial</button><button className="button outline small" disabled={!canShare} title={canShare ? 'Share your map' : 'Sharing requires Individual or Business Premium'} onClick={() => { if (canShare) setShowSharing(true); }}>{canShare ? 'Share map' : 'Sharing · Premium only'}</button></div>
-      <div className="history-toolbar"><label>Show updates from <select value={effectiveDays} onChange={event => { setHistoryDays(Number(event.target.value)); setFocusRequest(null); }}>
-        {[1, 3, 7, 14, ...(plan === 'Free' ? [] : [30, 0])].map(days => <option key={days} value={days}>{days ? `Last ${days} ${days === 1 ? 'day' : 'days'}` : 'All history'}</option>)}
-      </select></label><span className="muted">{plan === 'Free' ? 'Free includes the last 14 days.' : 'Based on source publication dates.'}</span></div>
       <div className="workspace-content"><div className="map-canvas"><MapGraphic key={mapId} interactive points={points} focusRequest={focusRequest} /><div className="map-status">{counts.messages} messages on map · {counts.positions} locations <button onClick={() => setReload(value => value + 1)}>Refresh</button></div>
         {!events.length && <div className="event-empty map-empty-summary"><Icon name="map" size={30} /><h2>{sources.length ? 'Your sources are saved.' : 'Start with sources you trust.'}</h2><p>{sources.length ? 'No event locations yet. Select a source to check import and location processing progress.' : 'Choose public update topics, or connect Telegram in the sidebar and add a channel.'}</p>{!sources.length && <button className="button small" disabled={busy} onClick={() => setShowPublicUpdates(true)}>Get public updates <Icon name="plus" size={16} /></button>}</div>}
         {source && <div className={`place-card ${source.kind === 'public_updates' ? 'government-source-card' : ''}`}><button className="place-close" aria-label="Close source details" onClick={() => setSelectedId(null)}><Icon name="close" size={16} /></button><span className="eyebrow">SELECTED SOURCE</span><h3>{source.title}</h3><a className="source-url" href={source.url} target="_blank" rel="noreferrer">Open source ↗</a>{source.kind === 'public_updates' ? <GovernmentUpdates key={source.id} sourceId={source.id} onRefresh={topics => getPublicUpdates(topics).catch(() => {})} /> : <TelegramMessages key={source.id} sourceId={source.id} />}<button className="reset-button" disabled={busy} onClick={() => removeSource(source.id)}>Remove source</button></div>}
 
       </div>
-      <UpdatesPanel key={`${mapId}:${sources.map(source => source.id).sort().join(',')}`} sources={sources} since={since} refreshKey={reload}
+      <UpdatesPanel key={`${mapId}:${sources.map(source => source.id).sort().join(',')}`} sources={sources} historyFilter={historyFilter} refreshKey={reload}
         onRefresh={() => setReload(value => value + 1)} onShowLocation={point => setFocusRequest({ point })} />
       </div>
     </section>
