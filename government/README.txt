@@ -144,3 +144,59 @@ source/date, lets users hide the outline, and offers a View region action.
 Regenerate the checked-in GeoJSON with scripts/build_kurdistan_outline.py (NumPy
 is required only for regeneration). No map download or model call is needed at
 runtime for this layer.
+
+Event-date filtering and watched regions
+---------------------------------------
+Apply 20261108090000_event_dates_and_region_alerts.sql before deploying this UI.
+It preserves existing records, adds a cached messages.effective_at date and its
+explicit browser column grant, and keeps it up to date as events change. Known
+occurred_at dates take precedence; records without them retain published_at as an
+explicit fallback. Structured observations already supply occurred_at. Telegram
+and Federal Register extraction do not invent event dates when none are known.
+The cache is only a coarse query prefilter: the browser also filters each event,
+so an old event in a mixed report cannot enter a recent-event view. Future-dated
+events are excluded from past-day views. Free history policies use the same date
+semantics. Older report publication dates do not hide known recent events.
+
+In an owned map, pan and zoom to frame an area, open Regions & alerts, give it a
+name, and choose Watch this area. These rectangular regions are stored server-side
+in watched_regions. They support crossing the international date line. The map
+shows their outlines, and the panel can pause/resume, remove, or return to an area.
+
+region_alerts are produced by server-side event triggers, independently of whether
+the owner has the app open. Matching uses points or actual publisher polygon/area
+intersection, including polygon holes. Candidate locations are still approximate;
+matching does not verify an incident. Only the owning account can read its areas
+and alerts. First_imported_at is server-only and prevents old cached NASA data
+from producing a backlog when a source is added later. For NASA date-only records,
+a newly collected observation from the watch's UTC day qualifies. Otherwise source
+reports/observations must be dated after the region was saved. Alerts are unique
+per watched region and source message, including after reprocessing; revisions do
+not reset a read alert to unread. Paused areas do not produce alerts or backfill
+missed reports on resume. Alerts do not follow the browser's current date filter;
+Free account history still applies server-side. This release has in-app delivery
+only, refreshed every 15 seconds while an owned map is open, with the latest 100
+alerts displayed and a separate full unread count. It does not send email/push.
+
+python supabase/tests/check_limits.py --government --telegram
+npm test
+
+Location correction reports
+---------------------------
+Apply 20261108100000_location_corrections.sql before deploying the Incorrect region
+buttons. Each mapped report in a marker/area popup or Daily updates can submit a
+wrong-country, wrong-city, wrong-position or other issue with a required note
+(up to 1,000 characters). Reports are saved in public.location_corrections with
+server-derived event/message/map references, canonical message reference when
+available, title, original link and the displayed coordinates/geometry. The
+administrator can review them in Supabase Table Editor and set status to new,
+reviewing, resolved or dismissed. Submission does not automatically change a
+location or trigger paid extraction.
+
+Only an owner or a viewer with a valid share link can submit. Anonymous viewers
+can report only events in that link's frozen snapshot; signed-in shared viewers
+can also report current events from that shared map. Deleted/reprocessed events
+in frozen snapshots remain reportable with their original location context.
+Application users cannot read other submissions or change their review status.
+Retrying the same form does not create a duplicate. Context remains available
+for review if live event/message/map records are later deleted.

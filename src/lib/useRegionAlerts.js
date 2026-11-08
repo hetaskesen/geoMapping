@@ -26,7 +26,7 @@ export function useRegionAlerts(mapId) {
           alerts = recent.data; unread = count.count || 0;
         }
         if (active) setResult({ mapId, regions: regions.data, alerts, unread, error: '' });
-      } catch { if (active) setResult(previous => ({ ...previous, mapId, error: 'Region alerts could not load. Check that the latest database migration has been applied, then try again.' })); }
+      } catch { if (active) setResult(previous => ({ ...(previous.mapId === mapId ? previous : { regions: [], alerts: [], unread: 0 }), mapId, error: 'Regions and alerts are temporarily unavailable. Please try again.' })); }
       finally { pending = false; }
     };
     load();

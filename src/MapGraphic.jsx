@@ -3,6 +3,7 @@ import mapboxgl from 'mapbox-gl';
 import 'mapbox-gl/dist/mapbox-gl.css';
 import { normalizeMapBounds, regionsGeoJSON } from './lib/regions.js';
 import { reportPresentation } from './lib/reportPresentation.js';
+import LocationCorrection from './LocationCorrection.jsx';
 import kurdistanOutline from './data/kurdistan-outline.json';
 import { DEFAULT_LOCATION_THRESHOLD, geographicBounds, groupMapReports, locationDisplay } from './lib/locationDisplay.js';
 
@@ -15,7 +16,7 @@ const exampleReports = [
   { coordinates: [40.742, 36.505], label: 'Example report 4 · Qamishli', color: 'accent' },
 ];
 
-function locationPopup(group) {
+function locationPopup(group, onCorrection) {
   const root = document.createElement('section');
   root.className = 'location-report-popup';
   const heading = document.createElement('h3');
@@ -73,18 +74,27 @@ function locationPopup(group) {
       link.textContent = 'Original source ↗';
       article.append(link);
     }
+    if (report.eventId && onCorrection) {
+      const correction = document.createElement('button');
+      correction.type = 'button';
+      correction.className = 'location-correction-trigger';
+      correction.textContent = 'Incorrect region';
+      correction.addEventListener('click', () => onCorrection(report));
+      article.append(correction);
+    }
     list.append(article);
   }
   root.append(list);
   return root;
 }
 
-export default function MapGraphic({ interactive = false, points = exampleReports, focusRequest = null, watchedRegions = NO_REGIONS, onBoundsChange = null }) {
+export default function MapGraphic({ interactive = false, points = exampleReports, focusRequest = null, watchedRegions = NO_REGIONS, onBoundsChange = null, shareToken = null }) {
   const container = useRef(null);
   const instance = useRef(null);
   const fitted = useRef('');
   const openedReport = useRef(null);
   const [error, setError] = useState('');
+  const [correctionReport, setCorrectionReport] = useState(null);
   const [showKurdistan, setShowKurdistan] = useState(true);
   const threshold = DEFAULT_LOCATION_THRESHOLD;
 
@@ -177,7 +187,7 @@ export default function MapGraphic({ interactive = false, points = exampleReport
         element.setAttribute('aria-label', `${group.reports.length} messages at this map location. Open reports, newest first.`);
         const marker = new mapboxgl.Marker({ element })
           .setLngLat(group.coordinates)
-          .setPopup(new mapboxgl.Popup({ offset: 18, maxWidth: '360px' }).setDOMContent(locationPopup(group)))
+          .setPopup(new mapboxgl.Popup({ offset: 18, maxWidth: '360px' }).setDOMContent(locationPopup(group, setCorrectionReport)))
           .addTo(map);
         if (openedReport.current?.key === group.key) {
           marker.togglePopup();
@@ -196,7 +206,7 @@ export default function MapGraphic({ interactive = false, points = exampleReport
       if (feature) {
         areaPopup?.remove();
         areaPopup = new mapboxgl.Popup().setLngLat(event.lngLat)
-          .setText(feature.properties.description).addTo(map);
+          .setDOMContent(locationPopup({ reports: areas.filter(item => String(item.point.eventId) === String(feature.properties.eventId)).map(item => ({ ...item.point, labels: [item.point.label], descriptions: [item.description] })) }, setCorrectionReport)).addTo(map);
       }
     };
     const addAreas = () => {
@@ -209,7 +219,7 @@ export default function MapGraphic({ interactive = false, points = exampleReport
       }
       if (!areas.length) return;
       map.addSource(sourceId, { type: 'geojson', data: { type: 'FeatureCollection',
-        features: areas.map(item => ({ type: 'Feature', properties: { description: item.description }, geometry: item.area })) } });
+        features: areas.map(item => ({ type: 'Feature', properties: { description: item.description, eventId: String(item.point.eventId) }, geometry: item.area })) } });
       map.addLayer({ id: fillId, type: 'fill', source: sourceId,
         paint: { 'fill-color': '#9b6400', 'fill-opacity': 0.18 } });
       map.addLayer({ id: lineId, type: 'line', source: sourceId,
@@ -250,6 +260,7 @@ export default function MapGraphic({ interactive = false, points = exampleReport
     : !token.startsWith('pk.') ? 'Mapbox requires a public access token beginning with pk.' : error;
   return <div className="map-art mapbox-map" aria-label={interactive ? 'Interactive geographic map' : 'Geographic map with example reports'}>
     <div ref={container} className="mapbox-container" />
+    {correctionReport && <LocationCorrection report={correctionReport} shareToken={shareToken} onClose={() => setCorrectionReport(null)} />}
 
     {message && <div className="map-load-message" role="status">{message}</div>}
     {interactive && <details className="location-map-key">

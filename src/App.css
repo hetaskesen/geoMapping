@@ -2103,3 +2103,12 @@ td {
 @media (max-width: 1000px) {
   .map-toolbar { flex-wrap: wrap; height: auto; min-height: 65px; padding-top: 10px; padding-bottom: 10px; gap: 10px; }
 }
+
+.location-correction-dialog { width: 520px; max-width: calc(100vw - 24px); }
+.location-correction-dialog p { font-size: 14px; line-height: 1.6; }
+.correction-report-title { font-weight: 600; color: var(--primary); }
+.location-correction-dialog label { display: grid; gap: 8px; font-size: 14px; line-height: 1.5; }
+.location-correction-dialog select, .location-correction-dialog textarea { padding: 10px 12px; border: 1px solid var(--border); border-radius: 4px; background: var(--surface); color: var(--text); font: inherit; width: 100%; }
+.location-correction-trigger { display: inline-block; padding: 4px 0; border: 0; background: transparent; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; font: inherit; font-size: 12px; cursor: pointer; }
+.location-report-popup .location-correction-trigger { display: block; margin-top: 10px; }
+.update-location-actions { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 10px; }

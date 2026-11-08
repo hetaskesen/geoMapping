@@ -1,3 +1,4 @@
+import LocationCorrection from './LocationCorrection.jsx';
 import { useEffect, useState } from 'react';
 import { supabase } from './lib/supabase.js';
 import { eventMapPoint, locationDisplay } from './lib/locationDisplay.js';
@@ -13,6 +14,7 @@ const SECTION_NOTES = {
 };
 
 export default function UpdatesPanel({ sources, historyFilter, historyWindows, refreshKey, onRefresh, onShowLocation }) {
+  const [correctionReport, setCorrectionReport] = useState(null);
   const [section, setSection] = useState('all');
   const [sourceId, setSourceId] = useState('all');
   const [pages, setPages] = useState(1);
@@ -68,7 +70,7 @@ export default function UpdatesPanel({ sources, historyFilter, historyWindows, r
           const label = UPDATE_SECTIONS.find(([key]) => key === bucket)[1];
           return <article key={post.id} className="update-card">
             <div className="update-meta"><strong>{sourceNames.get(post.source_id) || 'Source'}</strong>
-              <time dateTime={post.effective_at || post.published_at}>{post.media_type === 'public_update' ? ((post.events || []).some(event => event.location_assessment?.date_basis === 'observation_date') ? 'Observation date' : 'Publication date') : Number.isFinite(Date.parse(post.published_at)) ? new Date(post.effective_at || post.published_at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : 'Unknown time'}</time></div>
+              <time dateTime={post.effective_at || post.published_at}>{post.media_type === 'public_update' ? ((post.events || []).some(event => event.location_assessment?.date_basis === 'observation_date') ? 'Observation date' : (post.events || []).some(event => event.occurred_at) ? 'Event date' : 'Published (event date unknown)') : Number.isFinite(Date.parse(post.published_at)) ? `${(post.events || []).some(event => event.occurred_at) ? 'Event' : 'Published'} ${new Date(post.effective_at || post.published_at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}` : 'Unknown time'}</time></div>
             <span className={`update-badge update-${bucket}`}>{label}</span>
             {(post.events || []).some(event => event.location_assessment?.time_status === 'planned') && <p className="update-note">Includes planned or proposed activity; approval or completion is not established.</p>}
             <p className="update-text">{post.media_type === 'public_update' ? (post.text?.split(/\n/)[0] || 'Public notice') : (post.text || 'Media post without a text caption.')}</p>
@@ -77,8 +79,7 @@ export default function UpdatesPanel({ sources, historyFilter, historyWindows, r
             {job?.status === 'failed' && <p className="update-note">Location processing needs attention. {job.error}</p>}
             {bucket === 'review' && job?.status !== 'failed' && <p className="update-note">Some location, assertion or timing details need review.</p>}
             <div className="update-actions">
-              {mapped.map(event => <button key={event.id} onClick={() => onShowLocation(eventMapPoint({ ...event, messages: post }))}>
-                Show {event.location_assessment?.mention || 'location'}</button>)}
+              {mapped.map(event => <span key={event.id} className="update-location-actions"><button onClick={() => onShowLocation(eventMapPoint({ ...event, messages: post }))}>Show {event.location_assessment?.mention || 'location'}</button><button className="location-correction-trigger" aria-label={`Incorrect region for ${event.location_assessment?.mention || event.title}`} onClick={() => setCorrectionReport(eventMapPoint({ ...event, messages: post }))}>Incorrect region</button></span>)}
               {post.url?.startsWith('https://') && <a href={post.url} target="_blank" rel="noreferrer">Original source ↗</a>}
             </div>
           </article>;
@@ -88,6 +89,7 @@ export default function UpdatesPanel({ sources, historyFilter, historyWindows, r
         setResult(previous => ({ ...previous, loading: true })); setPages(value => value + 1);
       }}>Show more updates</button>}
     </div>
+    {correctionReport && <LocationCorrection report={correctionReport} onClose={() => setCorrectionReport(null)} />}
     <footer className="updates-footer">{result.posts.length} of {result.matching} matching updates loaded</footer>
   </aside>;
 }

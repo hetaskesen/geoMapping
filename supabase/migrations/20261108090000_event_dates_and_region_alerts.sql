@@ -130,18 +130,19 @@ end;
 $$;
 create function private.area_in_region(g jsonb,w float8,s float8,e float8,n float8) returns boolean
 language plpgsql immutable set search_path='' as $$
-declare polygons jsonb; poly jsonb; raw_poly jsonb; raw_ring jsonb; ring jsonb; a jsonb; b jsonb; i integer; x float8; y float8; previous_x float8; hole boolean;
+declare polygons jsonb; poly jsonb; raw_poly jsonb; raw_ring jsonb; ring jsonb; a jsonb; b jsonb; i integer; x float8; y float8; previous_x float8; anchor_x float8; hole boolean;
 begin
   if w>e then return private.area_in_region(g,w,s,180,n) or private.area_in_region(g,-180,s,e,n); end if;
   polygons:=case when g->>'type'='Polygon' then jsonb_build_array(g->'coordinates') when g->>'type'='MultiPolygon' then g->'coordinates' else '[]'::jsonb end;
   for raw_poly in select value from jsonb_array_elements(polygons) loop
-    poly:='[]'::jsonb;
+    poly:='[]'::jsonb; anchor_x:=null;
     -- Unwrap short polygon edges around this rectangle, so a polygon crossing
     -- 180 degrees does not become a 358-degree area across the rest of the world.
     for raw_ring in select value from jsonb_array_elements(raw_poly) loop
-      ring:='[]'::jsonb; previous_x:=(w+e)/2;
+      ring:='[]'::jsonb; previous_x:=coalesce(anchor_x,(w+e)/2);
       for a in select value from jsonb_array_elements(raw_ring) loop
         x:=(a->>0)::float8; x:=x+360*round((previous_x-x)/360);
+        if anchor_x is null then anchor_x:=x; end if;
         ring:=ring || jsonb_build_array(jsonb_build_array(x,(a->>1)::float8)); previous_x:=x;
       end loop;
       poly:=poly || jsonb_build_array(ring);

@@ -31,7 +31,7 @@ export default function RegionAlerts({ bounds, state, onView, onClose }) {
       <label>Area name<input name="name" required maxLength={80} placeholder="For example, Erbil and surroundings" /></label>
       <button className="button small" disabled={busy || !bounds || Boolean(state.error)}>{busy ? 'Saving…' : 'Watch this area'}</button>
     </form>
-    {(error || state.error) && <p className="form-error" role="alert">{error || state.error}</p>}
+    {(error || state.error) && <p className="form-error" role="alert">{error || state.error}</p>}{state.error && <button className="button outline small" onClick={state.refresh}>Try again</button>}
     <section className="watched-region-list"><h3>Your watched areas</h3>
       {!state.regions.length && <p className="muted">No areas saved for this map yet.</p>}
       {state.regions.map(region => <article key={region.id}><div><strong>{region.name}</strong><span className="muted">{region.enabled ? 'Alerts on' : 'Paused'}</span></div><div className="region-actions"><button onClick={() => { onView(region); onClose(); }}>View area</button><button disabled={busy} onClick={() => act(() => state.toggle(region))}>{region.enabled ? 'Pause alerts' : 'Resume alerts'}</button><button disabled={busy} onClick={() => act(() => state.remove(region))}>Remove</button></div></article>)}
