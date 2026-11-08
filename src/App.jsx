@@ -3,10 +3,14 @@ import TelegramMessages from './TelegramMessages.jsx';
 import GovernmentUpdates, { PublicUpdatesDialog } from './GovernmentUpdates.jsx';
 import UpdatesPanel from './UpdatesPanel.jsx';
 import Feedback from './Feedback.jsx';
+import { eventDate } from './lib/eventDates.js';
+import RegionAlerts from './RegionAlerts.jsx';
+import { useRegionAlerts } from './lib/useRegionAlerts.js';
+import { regionBounds } from './lib/regions.js';
 import PublicDataDetails, { PublicDataDialog } from './PublicData.jsx';
 import { recordUserEvent } from './lib/userEvents.js';
-import { DEFAULT_SOURCE_HISTORY, historyDaysForSource, readSourceHistory, saveSourceHistory, sourceHistoryFilter } from './lib/sourceHistory.js';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { DEFAULT_SOURCE_HISTORY, historyDaysForSource, readSourceHistory, saveSourceHistory, sourceHistoryFilter, sourceHistoryWindows } from './lib/sourceHistory.js';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import './App.css';
 import MapGraphic from './MapGraphic.jsx';
 import { eventMapPoint, locationCounts } from './lib/locationDisplay.js';
@@ -331,6 +335,10 @@ function Workspace({ notify, plan, requestedMapId, userId }) {
   const canShare = canShareMap(plan);
   const sourceLimit = plan === 'Free' ? 3 : Infinity;
   const viewedMap = useRef(null);
+  const regionAlerts = useRegionAlerts(requestedMapId);
+  const [showRegionAlerts, setShowRegionAlerts] = useState(false);
+  const [mapViewport, setMapViewport] = useState(null);
+  const handleViewport = useCallback(bounds => setMapViewport({ mapId: requestedMapId, bounds }), [requestedMapId]);
   const [telegramConnected, setTelegramConnected] = useState(false);
   const [name, setName] = useState('');
   const [maps, setMaps] = useState([]);
@@ -380,6 +388,7 @@ function Workspace({ notify, plan, requestedMapId, userId }) {
     return () => clearInterval(timer);
   }, []);
   const historyFilter = sourceHistoryFilter(sources, historyDays, sourceHistoryDays, freeHistory, historyNow);
+  const historyWindows = useMemo(() => sourceHistoryWindows(sources, historyDays, sourceHistoryDays, freeHistory, historyNow), [sources, historyDays, sourceHistoryDays, freeHistory, historyNow]);
   const points = useMemo(() => events.map(event => ({ ...eventMapPoint(event),
     sourceTitle: sources.find(source => source.id === event.messages?.source_id)?.title })), [events, sources]);
   const source = sources.find(item => item.id === selectedId);
@@ -408,7 +417,11 @@ function Workspace({ notify, plan, requestedMapId, userId }) {
                 .in('messages.source_id', data.map(item => item.id))
                 .or(sourceHistoryFilter(data, historyDays, sourceHistoryDays, plan === 'Free', historyNow), { referencedTable: 'messages' }).order('id').range(offset, offset + 499);
               if (eventError) throw eventError;
-              savedEvents.push(...batch);
+              savedEvents.push(...batch.filter(event => {
+                const days = historyDaysForSource(event.messages.source_id, historyDays, sourceHistoryDays, plan === 'Free');
+                const date = Date.parse(eventDate(event, event.messages));
+                return Number.isFinite(date) && date <= historyNow && (!days || date >= historyNow - days * 86400000);
+              }));
               if (batch.length < 500) break;
             }
           }
@@ -535,16 +548,17 @@ function Workspace({ notify, plan, requestedMapId, userId }) {
       </div>
     </aside>
     <section className="map-workspace" aria-label="Map workspace">
-      <div className="map-toolbar"><div className="map-breadcrumb"><a href="#workspace">My maps</a> <span>/</span><strong>{name || 'Untitled map'}</strong></div><button className="tutorial-button" onClick={() => setShowHelp(!showHelp)}>ⓘ Tutorial</button><button className="button outline small" disabled={!canShare} title={canShare ? 'Share your map' : 'Sharing requires Individual or Business Premium'} onClick={() => { if (canShare) setShowSharing(true); }}>{canShare ? 'Share map' : 'Sharing · Premium only'}</button></div>
-      <div className="workspace-content"><div className="map-canvas"><MapGraphic key={mapId} interactive points={points} focusRequest={focusRequest} /><div className="map-status">{counts.messages} messages on map · {counts.positions} locations <button onClick={() => setReload(value => value + 1)}>Refresh</button></div>
+      <div className="map-toolbar"><div className="map-breadcrumb"><a href="#workspace">My maps</a> <span>/</span><strong>{name || 'Untitled map'}</strong></div><button className="region-alert-trigger" onClick={() => setShowRegionAlerts(true)}>Regions &amp; alerts{regionAlerts.unread > 0 && <span>{regionAlerts.unread}</span>}</button><button className="tutorial-button" onClick={() => setShowHelp(!showHelp)}>ⓘ Tutorial</button><button className="button outline small" disabled={!canShare} title={canShare ? 'Share your map' : 'Sharing requires Individual or Business Premium'} onClick={() => { if (canShare) setShowSharing(true); }}>{canShare ? 'Share map' : 'Sharing · Premium only'}</button></div>
+      <div className="workspace-content"><div className="map-canvas"><MapGraphic key={mapId} interactive points={points} focusRequest={focusRequest} watchedRegions={regionAlerts.regions} onBoundsChange={handleViewport} /><div className="map-status">{counts.messages} messages on map · {counts.positions} locations <button onClick={() => setReload(value => value + 1)}>Refresh</button></div>
         {!events.length && <div className="event-empty map-empty-summary"><Icon name="map" size={30} /><h2>{sources.length ? 'Your sources are saved.' : 'Start with sources you trust.'}</h2><p>{sources.length ? 'No event locations yet. Select a source to check import and location processing progress.' : 'Choose public update topics, or connect Telegram in the sidebar and add a channel.'}</p>{!sources.length && <button className="button small" disabled={busy} onClick={() => setShowPublicData(true)}>Add public data <Icon name="plus" size={16} /></button>}</div>}
         {source && <div className={`place-card ${source.kind !== 'telegram' ? 'government-source-card' : ''}`}><button className="place-close" aria-label="Close source details" onClick={() => setSelectedId(null)}><Icon name="close" size={16} /></button><span className="eyebrow">SELECTED SOURCE</span><h3>{source.title}</h3><a className="source-url" href={source.url} target="_blank" rel="noreferrer">Open source ↗</a>{source.kind === 'public_updates' ? <GovernmentUpdates key={source.id} sourceId={source.id} onRefresh={topics => getPublicUpdates(topics).catch(() => {})} /> : source.kind === 'public_data' ? <PublicDataDetails key={source.id} source={source} /> : <TelegramMessages key={source.id} sourceId={source.id} />}<button className="reset-button" disabled={busy} onClick={() => removeSource(source.id)}>Remove source</button></div>}
 
       </div>
-      <UpdatesPanel key={`${mapId}:${sources.map(source => source.id).sort().join(',')}`} sources={sources} historyFilter={historyFilter} refreshKey={reload}
+      <UpdatesPanel key={`${mapId}:${sources.map(source => source.id).sort().join(',')}`} sources={sources} historyFilter={historyFilter} historyWindows={historyWindows} refreshKey={reload}
         onRefresh={() => setReload(value => value + 1)} onShowLocation={point => setFocusRequest({ point })} />
       </div>
     </section>
+    {showRegionAlerts && <RegionAlerts bounds={mapViewport?.mapId === requestedMapId ? mapViewport.bounds : null} state={regionAlerts} onView={region => setFocusRequest({ bounds: regionBounds(region) })} onClose={() => setShowRegionAlerts(false)} />}
     {showHelp && <div className="help-panel"><button className="place-close" aria-label="Close tutorial" onClick={() => setShowHelp(false)}><Icon name="close" /></button><span className="eyebrow">FROM SOURCES TO EVENTS</span><h2>Choose your sources.</h2><ol><li>Name the map for the region or issue you follow.</li><li>Choose Add public data for earthquakes, natural events or U.S. public notices.</li><li>You can also add Telegram channels you trust.</li><li>Connect Telegram in the sidebar, then add a channel and choose how many days of messages to import. You can review the imported posts in source details.</li><li>Premium users will be able to create share links. Visitors see the latest update at link creation; signing up for free unlocks later updates.</li></ol><p className="muted">Your map and sources are saved to your account. Imports use your connected Telegram account. The Telegram and location workers process imported reports. Use Refresh to load the latest event locations. Sharing is available on Premium plans. Reports will not be independently verified.</p><button className="button small" onClick={() => setShowHelp(false)}>Got it <Icon name="arrow" size={16} /></button></div>}
     {showSharing && canShare && <SharingDialog mapId={mapId} plan={plan} onClose={() => setShowSharing(false)} />}
     {showPublicData && <PublicDataDialog sources={sources} sourceLimit={sourceLimit} busy={busy} onAdd={addPublicData} onGovernment={() => { setShowPublicData(false); setShowPublicUpdates(true); }} onClose={() => setShowPublicData(false)} />}

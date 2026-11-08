@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import mapboxgl from 'mapbox-gl';
 import 'mapbox-gl/dist/mapbox-gl.css';
+import { normalizeMapBounds, regionsGeoJSON } from './lib/regions.js';
 import { reportPresentation } from './lib/reportPresentation.js';
 import kurdistanOutline from './data/kurdistan-outline.json';
 import { DEFAULT_LOCATION_THRESHOLD, geographicBounds, groupMapReports, locationDisplay } from './lib/locationDisplay.js';
 
+const NO_REGIONS = [];
 const token = import.meta.env.VITE_MAPBOX_ACCESS_TOKEN?.trim();
 const exampleReports = [
   { coordinates: [44.009, 36.191], label: 'Example report 1 · Erbil', color: 'primary' },
@@ -33,7 +35,7 @@ function locationPopup(group) {
     const meta = document.createElement('p');
     meta.className = 'location-popup-meta';
     const presentation = reportPresentation(report);
-    meta.textContent = [report.sourceTitle, !presentation.observation && presentation.date].filter(Boolean).join(' · ');
+    meta.textContent = [report.sourceTitle, !presentation.observation && `${presentation.dateLabel}: ${presentation.date}`].filter(Boolean).join(' · ');
     const title = document.createElement('strong');
     const publicNotice = report.mediaType === 'public_update' || report.assessment?.date_basis === 'publication_date';
     title.textContent = presentation.title;
@@ -77,7 +79,7 @@ function locationPopup(group) {
   return root;
 }
 
-export default function MapGraphic({ interactive = false, points = exampleReports, focusRequest = null }) {
+export default function MapGraphic({ interactive = false, points = exampleReports, focusRequest = null, watchedRegions = NO_REGIONS, onBoundsChange = null }) {
   const container = useRef(null);
   const instance = useRef(null);
   const fitted = useRef('');
@@ -106,6 +108,7 @@ export default function MapGraphic({ interactive = false, points = exampleReport
       map.on('error', () => setError('Mapbox could not load the map. Check your access token, allowed URLs, and network connection.'));
       map.on('load', () => {
         setError('');
+        if (onBoundsChange) onBoundsChange(normalizeMapBounds(map.getBounds()));
         if (interactive) {
           map.addSource('kurdistan-region', { type: 'geojson', data: kurdistanOutline,
             attribution: 'Kurdistan outline: CIA (1992), generalized' });
@@ -113,6 +116,7 @@ export default function MapGraphic({ interactive = false, points = exampleReport
             paint: { 'line-color': '#397773', 'line-width': 2, 'line-dasharray': [3, 2], 'line-opacity': 0.85 } });
         }
       });
+      if (onBoundsChange) map.on('moveend', () => onBoundsChange(normalizeMapBounds(map.getBounds())));
       if (interactive) {
         map.addControl(new mapboxgl.NavigationControl(), 'bottom-right');
         map.addControl(new mapboxgl.ScaleControl(), 'bottom-left');
@@ -130,7 +134,25 @@ export default function MapGraphic({ interactive = false, points = exampleReport
       map?.remove();
       instance.current = null;
     };
-  }, [interactive]);
+  }, [interactive, onBoundsChange]);
+
+  useEffect(() => {
+    const map = instance.current;
+    if (!map || !interactive) return;
+    const update = () => {
+      const data = regionsGeoJSON(watchedRegions);
+      const source = map.getSource('watched-regions');
+      if (source) source.setData(data);
+      else {
+        map.addSource('watched-regions', { type: 'geojson', data });
+        map.addLayer({ id: 'watched-region-lines', type: 'line', source: 'watched-regions', paint: {
+          'line-color': '#245a9d', 'line-width': 2, 'line-opacity': ['case', ['get', 'enabled'], 0.9, 0.3],
+        } });
+      }
+    };
+    if (map.isStyleLoaded()) update(); else map.on('load', update);
+    return () => { map.off('load', update); };
+  }, [watchedRegions, interactive]);
 
   useEffect(() => {
     const map = instance.current;
@@ -216,7 +238,7 @@ export default function MapGraphic({ interactive = false, points = exampleReport
     const map = instance.current;
     if (!map || !focusRequest) return;
     const show = () => {
-      const bounds = geographicBounds([focusRequest.point]);
+      const bounds = focusRequest.bounds || geographicBounds([focusRequest.point]);
       if (bounds) map.fitBounds(bounds, { padding: 70, maxZoom: 9, duration: 300 });
     };
     if (map.isStyleLoaded()) show();

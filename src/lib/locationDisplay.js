@@ -22,12 +22,13 @@ export function eventMapPoint(event) {
     text: event.messages?.text,
     mediaType: event.messages?.media_type,
     sourceUrl: event.messages?.url || event.source_url,
+    occurredAt: event.occurred_at,
     reportedAt: event.messages?.published_at || event.reported_at };
 }
 
 export function newestFirst(left, right) {
   const timestamp = item => {
-    const parsed = Date.parse(item.published_at || item.reportedAt);
+    const parsed = Date.parse(item.effective_at || item.occurredAt || item.published_at || item.reportedAt);
     return Number.isFinite(parsed) ? parsed : -Infinity;
   };
   const a = timestamp(left), b = timestamp(right);

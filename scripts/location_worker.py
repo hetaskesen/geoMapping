@@ -44,9 +44,9 @@ def complete_job(db, job, rows):
             return False
         db.execute('delete from public.events where message_id=%s', (job['message_id'],))
         for row in rows:
-            db.execute('''insert into public.events(message_id,title,latitude,longitude,location_assessment)
-                values (%s,%s,%s,%s,%s)''', (job['message_id'], row['title'], row['latitude'],
-                                          row['longitude'], Jsonb(row['location_assessment'])))
+            db.execute('''insert into public.events(message_id,title,latitude,longitude,location_assessment,occurred_at)
+                values (%s,%s,%s,%s,%s,%s)''', (job['message_id'], row['title'], row['latitude'],
+                                          row['longitude'], Jsonb(row['location_assessment']), row.get('occurred_at')))
         db.execute("""update public.location_jobs set status='completed',error=null,updated_at=now()
             where message_id=%s""", (job['message_id'],))
     return True

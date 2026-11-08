@@ -9,7 +9,7 @@ export function sourceHistoryFilter(sources, defaultDays, overrides, free, now) 
   return sources.map(source => {
     const days = historyDaysForSource(source.id, defaultDays, overrides, free);
     return days
-      ? `and(source_id.eq.${source.id},published_at.gte.${new Date(now - days * 86400000).toISOString()})`
+      ? `and(source_id.eq.${source.id},effective_at.gte.${new Date(now - days * 86400000).toISOString()})`
       : `source_id.eq.${source.id}`;
   }).join(',');
 }
@@ -32,4 +32,11 @@ export function saveSourceHistory(userId, preferences, storage) {
   try {
     (storage ?? globalThis.localStorage).setItem(`geomapper-source-history:${userId}`, JSON.stringify(preferences));
   } catch { /* Filters still work when browser storage is unavailable. */ }
+}
+
+export function sourceHistoryWindows(sources, defaultDays, overrides, free, now) {
+  return Object.fromEntries(sources.map(source => {
+    const days = historyDaysForSource(source.id, defaultDays, overrides, free);
+    return [source.id, { since: days ? new Date(now - days * 86400000).toISOString() : null, until: new Date(now).toISOString() }];
+  }));
 }

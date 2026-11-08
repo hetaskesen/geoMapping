@@ -10,8 +10,8 @@ test('a source can use a shorter range while other sources inherit the shared ra
   assert.equal(historyDaysForSource(a, 14, { [a]: 3 }, true), 3);
   assert.equal(historyDaysForSource(b, 14, { [a]: 3 }, true), 14);
   const filter = sourceHistoryFilter([{ id: a }, { id: b }], 14, { [a]: 3 }, true, now);
-  assert.ok(filter.includes(`and(source_id.eq.${a},published_at.gte.2026-11-05T12:00:00.000Z)`));
-  assert.ok(filter.includes(`and(source_id.eq.${b},published_at.gte.2026-10-25T12:00:00.000Z)`));
+  assert.ok(filter.includes(`and(source_id.eq.${a},effective_at.gte.2026-11-05T12:00:00.000Z)`));
+  assert.ok(filter.includes(`and(source_id.eq.${b},effective_at.gte.2026-10-25T12:00:00.000Z)`));
 });
 
 test('Free clamps inherited and individual Premium history settings after a downgrade', () => {
@@ -25,7 +25,7 @@ test('Premium can mix all history with a dated source; applying all sources rese
   const sources = [{ id: a }, { id: b }];
   const filter = sourceHistoryFilter(sources, 7, { [a]: 0 }, false, now);
   assert.ok(filter.startsWith(`source_id.eq.${a},`));
-  assert.ok(filter.includes(`and(source_id.eq.${b},published_at.gte.2026-11-01T12:00:00.000Z)`));
+  assert.ok(filter.includes(`and(source_id.eq.${b},effective_at.gte.2026-11-01T12:00:00.000Z)`));
   assert.equal(sourceHistoryFilter(sources, 0, {}, false, now), `source_id.eq.${a},source_id.eq.${b}`);
   assert.equal(sourceHistoryFilter([], 14, {}, true, now), '');
 });

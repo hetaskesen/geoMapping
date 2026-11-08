@@ -2082,3 +2082,24 @@ td {
   .feedback-choice-group:has(.feedback-choice:nth-child(10)) .feedback-choice-list { grid-template-columns: repeat(5, 40px); gap: 4px; }
   .feedback-dialog .feedback-questions .feedback-choice, .feedback-choice > span { width: 40px; height: 40px; }
 }
+
+.region-alert-trigger { display: inline-flex; align-items: center; gap: 6px; padding: 7px 10px; border: 1px solid var(--border); border-radius: 4px; color: var(--primary); background: var(--surface); font-size: 12px; cursor: pointer; white-space: nowrap; }
+.region-alert-trigger > span { background: var(--primary); color: var(--surface); border-radius: 12px; padding: 2px 6px; font-size: 11px; }
+.region-alerts-dialog { width: 620px; max-width: calc(100vw - 24px); }
+.region-alerts-dialog p { font-size: 14px; line-height: 1.6; }
+.region-alerts-dialog h3 { font-size: 16px; margin: 0 0 10px; }
+.watch-region-form, .watched-region-list, .region-alert-list { border-top: 1px solid var(--border); margin-top: 22px; padding-top: 20px; }
+.region-alerts-dialog .watch-region-form label { display: grid; gap: 7px; font-size: 14px; }
+.watch-region-form input { padding: 10px; border: 1px solid var(--border); border-radius: 4px; background: var(--surface); color: var(--text); font: inherit; }
+.watched-region-list article, .region-alert-list article { padding: 14px 0; border-bottom: 1px solid var(--border); }
+.watched-region-list article > div:first-child { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; }
+.region-actions { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 10px; }
+.region-actions button, .region-alert-heading button { padding: 3px 0; border: 0; background: transparent; color: var(--primary); font-size: 12px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.region-actions a { font-size: 12px; }
+.region-alert-heading { display: flex; justify-content: space-between; gap: 14px; align-items: center; }
+.region-alert-list article h4 { margin: 7px 0; font-size: 15px; line-height: 1.5; }
+.region-alert-list article > span { font-size: 12px; }
+.region-alert-list article.unread { border-left: 3px solid var(--primary); padding-left: 12px; }
+@media (max-width: 1000px) {
+  .map-toolbar { flex-wrap: wrap; height: auto; min-height: 65px; padding-top: 10px; padding-bottom: 10px; gap: 10px; }
+}

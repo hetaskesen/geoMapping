@@ -31,16 +31,18 @@ export function updateMatchesSection(post, section) {
 export function groupUpdatesByDay(posts) {
   const days = new Map();
   for (const post of [...posts].sort(newestFirst)) {
-    const date = new Date(post.published_at);
-    const valid = Number.isFinite(Date.parse(post.published_at));
+    const date = new Date(post.effective_at || post.published_at);
+    const valid = Number.isFinite(Date.parse(post.effective_at || post.published_at));
+    const observation = (post.events || []).some(event => event.location_assessment?.date_basis === 'observation_date');
     const record = post.media_type === 'public_update';
+    const timeZone = observation ? 'UTC' : 'America/New_York';
     const parts = valid && record ? Object.fromEntries(new Intl.DateTimeFormat('en-US', {
-      timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit',
+      timeZone, year: 'numeric', month: '2-digit', day: '2-digit',
     }).formatToParts(date).map(part => [part.type, part.value])) : null;
     const key = valid ? parts ? `${parts.year}-${parts.month}-${parts.day}`
       : `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}` : 'undated';
     if (!days.has(key)) days.set(key, { key, label: valid
-      ? date.toLocaleDateString(undefined, { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric', ...(record ? { timeZone: 'America/New_York' } : {}) })
+      ? date.toLocaleDateString(undefined, { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric', ...(record ? { timeZone } : {}) })
       : 'Date unavailable', posts: [] });
     days.get(key).posts.push(post);
   }

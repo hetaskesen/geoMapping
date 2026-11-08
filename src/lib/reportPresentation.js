@@ -7,11 +7,11 @@ export function reportPresentation(report) {
   // Existing NASA imports predate category metadata; iceberg titles are explicit.
   if (observation && !categories.length && /^iceberg\b/i.test(baseTitle)) categories.push('Sea and lake ice');
   const title = observation && categories.length ? `${baseTitle} · ${categories.join(', ')}` : baseTitle;
-  const validDate = Number.isFinite(Date.parse(report.reportedAt));
+  const validDate = Number.isFinite(Date.parse(report.occurredAt || report.reportedAt));
   const date = !validDate ? 'Date unavailable' : observation
-    ? new Date(report.reportedAt).toLocaleDateString(undefined, { timeZone: 'UTC', year: 'numeric', month: 'long', day: 'numeric' })
+    ? new Date(report.occurredAt || report.reportedAt).toLocaleDateString(undefined, { timeZone: 'UTC', year: 'numeric', month: 'long', day: 'numeric' })
     : report.assessment?.date_basis === 'publication_date'
-      ? new Date(report.reportedAt).toLocaleDateString(undefined, { timeZone: 'America/New_York' })
-      : new Date(report.reportedAt).toLocaleString();
-  return { observation, title, date, observationLabel: report.assessment?.geometry ? 'Latest reported area' : 'Latest reported position' };
+      ? new Date(report.occurredAt || report.reportedAt).toLocaleDateString(undefined, { timeZone: 'America/New_York' })
+      : new Date(report.occurredAt || report.reportedAt).toLocaleString();
+  return { observation, title, date, dateLabel: report.occurredAt ? 'Event date' : 'Published (event date unknown)', observationLabel: report.assessment?.geometry ? 'Latest reported area' : 'Latest reported position' };
 }

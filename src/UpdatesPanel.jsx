@@ -12,7 +12,7 @@ const SECTION_NOTES = {
   processing: 'Imported messages awaiting location processing.',
 };
 
-export default function UpdatesPanel({ sources, historyFilter, refreshKey, onRefresh, onShowLocation }) {
+export default function UpdatesPanel({ sources, historyFilter, historyWindows, refreshKey, onRefresh, onShowLocation }) {
   const [section, setSection] = useState('all');
   const [sourceId, setSourceId] = useState('all');
   const [pages, setPages] = useState(1);
@@ -26,7 +26,7 @@ export default function UpdatesPanel({ sources, historyFilter, refreshKey, onRef
       pending = true;
       setResult(previous => ({ ...previous, loading: true, error: '' }));
       try {
-        const next = await loadUpdates(supabase, { sourceIds: scope ? scope.split(',') : [], sourceId, historyFilter, section, pages, active: () => active });
+        const next = await loadUpdates(supabase, { sourceIds: scope ? scope.split(',') : [], sourceId, historyFilter, historyWindows, section, pages, active: () => active });
         if (active && next) setResult({ ...next, loading: false, error: '', updatedAt: new Date() });
       } catch (error) {
         if (active) setResult(previous => ({ ...previous, loading: false, error: error.message }));
@@ -39,7 +39,7 @@ export default function UpdatesPanel({ sources, historyFilter, refreshKey, onRef
     document.addEventListener('visibilitychange', resume);
     const timer = setInterval(() => { if (!document.hidden) load(); }, 15000);
     return () => { active = false; clearInterval(timer); document.removeEventListener('visibilitychange', resume); };
-  }, [scope, pages, refreshKey, historyFilter, sourceId, section]);
+  }, [scope, pages, refreshKey, historyFilter, historyWindows, sourceId, section]);
 
   const sourceNames = new Map(sources.map(source => [source.id, source.title]));
   const days = groupUpdatesByDay(result.posts);
@@ -52,7 +52,7 @@ export default function UpdatesPanel({ sources, historyFilter, refreshKey, onRef
     <div className="updates-sections" role="group" aria-label="Update sections">{UPDATE_SECTIONS.map(([key, title]) =>
       <button key={key} aria-pressed={section === key} onClick={() => { setPages(1); setSection(key); }}>{title}
         <span>{result.counts[key] ?? '…'}</span></button>)}</div>
-    <p className="updates-caption">Newest first · Notices use publication dates; natural events use observation dates</p>
+    <p className="updates-caption">Newest first · Event or observation date; publication date when unknown</p>
     <p className="updates-caption">{SECTION_NOTES[section]}</p>
     <p className="updates-caption" role="status">{result.loading ? 'Checking for saved updates…' : result.updatedAt ? `Checked ${result.updatedAt.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })} · Refreshes every 15 seconds` : ''}</p>
     {result.error && <p className="form-error" role="alert">Updates could not refresh: {result.error}</p>}
@@ -68,10 +68,11 @@ export default function UpdatesPanel({ sources, historyFilter, refreshKey, onRef
           const label = UPDATE_SECTIONS.find(([key]) => key === bucket)[1];
           return <article key={post.id} className="update-card">
             <div className="update-meta"><strong>{sourceNames.get(post.source_id) || 'Source'}</strong>
-              <time dateTime={post.published_at}>{post.media_type === 'public_update' ? ((post.events || []).some(event => event.location_assessment?.date_basis === 'observation_date') ? 'Observation date' : 'Publication date') : Number.isFinite(Date.parse(post.published_at)) ? new Date(post.published_at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : 'Unknown time'}</time></div>
+              <time dateTime={post.effective_at || post.published_at}>{post.media_type === 'public_update' ? ((post.events || []).some(event => event.location_assessment?.date_basis === 'observation_date') ? 'Observation date' : 'Publication date') : Number.isFinite(Date.parse(post.published_at)) ? new Date(post.effective_at || post.published_at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : 'Unknown time'}</time></div>
             <span className={`update-badge update-${bucket}`}>{label}</span>
             {(post.events || []).some(event => event.location_assessment?.time_status === 'planned') && <p className="update-note">Includes planned or proposed activity; approval or completion is not established.</p>}
             <p className="update-text">{post.media_type === 'public_update' ? (post.text?.split(/\n/)[0] || 'Public notice') : (post.text || 'Media post without a text caption.')}</p>
+            {(post.events || []).length > 0 && !(post.events || []).some(event => event.occurred_at) && <p className="update-note">Event date unknown · using publication date.</p>}
             {bucket === 'general' && <p className="update-note">No mapped event location is recorded for this message.</p>}
             {job?.status === 'failed' && <p className="update-note">Location processing needs attention. {job.error}</p>}
             {bucket === 'review' && job?.status !== 'failed' && <p className="update-note">Some location, assertion or timing details need review.</p>}
