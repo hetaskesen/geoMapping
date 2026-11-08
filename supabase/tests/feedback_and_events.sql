@@ -11,7 +11,7 @@ select public.record_user_event('map_viewed','test-view',current_setting('test.v
 select public.record_user_event('map_viewed','test-view',current_setting('test.view_map')::uuid);
 select public.record_user_event('map_viewed','test-second-visit',current_setting('test.view_map')::uuid);
 insert into public.feedback(id,page,overall_rating,map_rating,desired_sources,maps_used,comments)
-values('78787878-7878-4787-8787-787878787878','map',8,null,'4-5','1','Useful, but I need clearer controls.');
+values('78787878-7878-4787-8787-787878787878','map',8,7,'4-5','1','Useful, but I need clearer controls.');
 do $$ begin
   begin
     perform public.record_user_event('source_added','forged');
@@ -66,7 +66,7 @@ do $$ begin
 end $$;
 select set_config('request.jwt.claim.sub','',true);
 set local role anon;
-insert into public.feedback(id,page,map_rating,maps_used,comments) values(gen_random_uuid(),'home',null,'0','I have not tried the map yet.');
+insert into public.feedback(id,page,overall_rating,map_rating,maps_used,sources_used,comments) values(gen_random_uuid(),'map',8,7,'1','0','I tried the map without adding sources.');
 do $$ begin
   begin
     insert into public.feedback(id,page,overall_rating) values(gen_random_uuid(),'home',11);
@@ -74,7 +74,7 @@ do $$ begin
   exception when check_violation then null; end;
   begin
     insert into public.feedback(id,page,comments) values(gen_random_uuid(),'home','   ');
-    raise exception 'Empty feedback accepted';
+    raise exception 'Missing required ratings accepted';
   exception when check_violation then null; end;
   begin
     perform id from public.feedback;

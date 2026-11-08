@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
 import { supabase } from './lib/supabase.js';
 import { eventMapPoint, locationDisplay } from './lib/locationDisplay.js';
-import { groupUpdatesByDay, mergeUpdates, UPDATE_SECTIONS, updateSection } from './lib/updates.js';
+import { groupUpdatesByDay, UPDATE_SECTIONS, updateSection } from './lib/updates.js';
 
-const PAGE_SIZE = 100;
+import { loadUpdates } from './lib/loadUpdates.js';
 const SECTION_NOTES = {
-  all: 'All imported posts, including messages without a map location.',
-  mapped: 'Locations are reported candidates or supplied areas; exact sites may be unknown.',
-  review: 'Unresolved location, timing or assertion details, plus processing failures.',
+  all: 'All source updates in your selected date ranges.',
+  mapped: 'Updates with a map location. Some also need review.',
+  review: 'Updates with location, timing or processing details to review.',
   general: 'Messages retained without a mapped event location.',
   processing: 'Imported messages awaiting location processing.',
 };
@@ -16,7 +16,7 @@ export default function UpdatesPanel({ sources, historyFilter, refreshKey, onRef
   const [section, setSection] = useState('all');
   const [sourceId, setSourceId] = useState('all');
   const [pages, setPages] = useState(1);
-  const [result, setResult] = useState({ posts: [], loading: true, error: '', more: false, updatedAt: null });
+  const [result, setResult] = useState({ posts: [], loading: true, error: '', more: false, updatedAt: null, counts: {}, matching: 0 });
   const scope = sources.map(source => source.id).sort().join(',');
   useEffect(() => {
     let active = true;
@@ -24,23 +24,10 @@ export default function UpdatesPanel({ sources, historyFilter, refreshKey, onRef
     const load = async () => {
       if (pending) return;
       pending = true;
+      setResult(previous => ({ ...previous, loading: true, error: '' }));
       try {
-        const posts = [];
-        let more = false;
-        if (scope && historyFilter) {
-          for (let offset = 0; offset < pages * PAGE_SIZE; offset += PAGE_SIZE) {
-            const { data, error } = await supabase.from('messages')
-              .select('id,source_id,text,published_at,url,media_type,events(id,message_id,title,latitude,longitude,location_assessment),location_jobs(status,error)')
-              .in('source_id', scope.split(',')).or(historyFilter).order('published_at', { ascending: false })
-              .order('id', { ascending: false }).range(offset, offset + PAGE_SIZE - 1);
-            if (error) throw error;
-            if (!active) return;
-            posts.push(...data);
-            more = data.length === PAGE_SIZE;
-            if (!more) break;
-          }
-        }
-        if (active) setResult({ posts: mergeUpdates(posts), loading: false, error: '', more, updatedAt: new Date() });
+        const next = await loadUpdates(supabase, { sourceIds: scope ? scope.split(',') : [], sourceId, historyFilter, section, pages, active: () => active });
+        if (active && next) setResult({ ...next, loading: false, error: '', updatedAt: new Date() });
       } catch (error) {
         if (active) setResult(previous => ({ ...previous, loading: false, error: error.message }));
       } finally {
@@ -48,29 +35,30 @@ export default function UpdatesPanel({ sources, historyFilter, refreshKey, onRef
       }
     };
     load();
+    const resume = () => { if (!document.hidden) load(); };
+    document.addEventListener('visibilitychange', resume);
     const timer = setInterval(() => { if (!document.hidden) load(); }, 15000);
-    return () => { active = false; clearInterval(timer); };
-  }, [scope, pages, refreshKey, historyFilter]);
+    return () => { active = false; clearInterval(timer); document.removeEventListener('visibilitychange', resume); };
+  }, [scope, pages, refreshKey, historyFilter, sourceId, section]);
 
   const sourceNames = new Map(sources.map(source => [source.id, source.title]));
-  const sourcePosts = result.posts.filter(post => sourceId === 'all' || post.source_id === sourceId);
-  const visible = sourcePosts.filter(post => section === 'all' || updateSection(post) === section);
-  const days = groupUpdatesByDay(visible);
+  const days = groupUpdatesByDay(result.posts);
   return <aside className="updates-panel" aria-label="Daily source updates">
     <header className="updates-header"><div><span className="eyebrow">YOUR SOURCES</span><h2>Daily updates</h2></div>
-      <button className="secondary-link" onClick={onRefresh}>Refresh</button></header>
-    <label className="updates-source-filter">Source<select value={sourceId} onChange={event => setSourceId(event.target.value)}>
+      <button className="secondary-link" onClick={onRefresh} disabled={result.loading}>{result.loading ? 'Checking…' : 'Refresh'}</button></header>
+    <label className="updates-source-filter">Source<select value={sourceId} onChange={event => { setPages(1); setSourceId(event.target.value); }}>
       <option value="all">All sources</option>{sources.map(source => <option key={source.id} value={source.id}>{source.title}</option>)}
     </select></label>
     <div className="updates-sections" role="group" aria-label="Update sections">{UPDATE_SECTIONS.map(([key, title]) =>
-      <button key={key} aria-pressed={section === key} onClick={() => setSection(key)}>{title}
-        <span>{sourcePosts.filter(post => key === 'all' || updateSection(post) === key).length}</span></button>)}</div>
-    <p className="updates-caption">Newest first · Public notices use publication dates</p>
+      <button key={key} aria-pressed={section === key} onClick={() => { setPages(1); setSection(key); }}>{title}
+        <span>{result.counts[key] ?? '…'}</span></button>)}</div>
+    <p className="updates-caption">Newest first · Notices use publication dates; natural events use observation dates</p>
     <p className="updates-caption">{SECTION_NOTES[section]}</p>
+    <p className="updates-caption" role="status">{result.loading ? 'Checking for saved updates…' : result.updatedAt ? `Checked ${result.updatedAt.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })} · Refreshes every 15 seconds` : ''}</p>
     {result.error && <p className="form-error" role="alert">Updates could not refresh: {result.error}</p>}
     <div className="updates-scroll" tabIndex={0} aria-label="Messages by sent date" aria-busy={result.loading}>
-      {result.loading && <p role="status">Loading updates…</p>}
-      {!result.loading && !visible.length && <p className="updates-empty">{sources.length ? 'No messages in this section among the loaded updates.' : 'Add a source to see its updates here.'}</p>}
+      {result.loading && !result.posts.length && <p role="status">Loading updates…</p>}
+      {!result.loading && !result.posts.length && <p className="updates-empty">{sources.length ? 'No updates match this source, section and date range.' : 'Add a source to see its updates here.'}</p>}
       {days.map(day => <section className="updates-day" key={day.key} aria-label={day.label}>
         <h3>{day.label}<span>{day.posts.length} messages</span></h3>
         {day.posts.map(post => {
@@ -97,8 +85,8 @@ export default function UpdatesPanel({ sources, historyFilter, refreshKey, onRef
       </section>)}
       {result.more && <button className="button outline small updates-more" disabled={result.loading} onClick={() => {
         setResult(previous => ({ ...previous, loading: true })); setPages(value => value + 1);
-      }}>Load older updates</button>}
+      }}>Show more updates</button>}
     </div>
-    <footer className="updates-footer">{result.posts.length} messages loaded{result.updatedAt && ` · Updated ${result.updatedAt.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`}</footer>
+    <footer className="updates-footer">{result.posts.length} of {result.matching} matching updates loaded</footer>
   </aside>;
 }

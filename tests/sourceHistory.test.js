@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { historyDaysForSource, sourceHistoryFilter } from '../src/lib/sourceHistory.js';
+import { historyDaysForSource, readSourceHistory, saveSourceHistory, sourceHistoryFilter } from '../src/lib/sourceHistory.js';
 
 const a = '11111111-1111-4111-8111-111111111111';
 const b = '22222222-2222-4222-8222-222222222222';
@@ -28,4 +28,29 @@ test('Premium can mix all history with a dated source; applying all sources rese
   assert.ok(filter.includes(`and(source_id.eq.${b},published_at.gte.2026-11-01T12:00:00.000Z)`));
   assert.equal(sourceHistoryFilter(sources, 0, {}, false, now), `source_id.eq.${a},source_id.eq.${b}`);
   assert.equal(sourceHistoryFilter([], 14, {}, true, now), '');
+});
+
+
+test('refresh restores independent per-map and per-source selections for the signed-in user', () => {
+  const data = new Map();
+  const storage = { getItem: key => data.get(key) ?? null, setItem: (key, value) => data.set(key, value) };
+  const preferences = {
+    firstMap: { historyDays: 7, sourceHistoryDays: { [a]: 3 } },
+    secondMap: { historyDays: 0, sourceHistoryDays: { [b]: 30 } },
+  };
+  saveSourceHistory('user-a', preferences, storage);
+  const restored = readSourceHistory('user-a', storage);
+  assert.deepEqual(restored, preferences);
+  assert.deepEqual(readSourceHistory('user-b', storage), {});
+  assert.equal(historyDaysForSource(b, restored.secondMap.historyDays, restored.secondMap.sourceHistoryDays, true), 14);
+  const later = now + 86400000;
+  assert.ok(sourceHistoryFilter([{ id: a }], restored.firstMap.historyDays, restored.firstMap.sourceHistoryDays, false, later).includes('2026-11-06T12:00:00.000Z'));
+});
+
+test('invalid saved ranges and unavailable browser storage safely fall back', () => {
+  const corrupted = { getItem: () => '{broken' };
+  assert.deepEqual(readSourceHistory('user', corrupted), {});
+  const invalid = { getItem: () => JSON.stringify({ map: { historyDays: -2, sourceHistoryDays: { valid: 0, bad: '30', negative: -3 } } }) };
+  assert.deepEqual(readSourceHistory('user', invalid), { map: { historyDays: 14, sourceHistoryDays: { valid: 0 } } });
+  assert.doesNotThrow(() => saveSourceHistory('user', {}, { setItem() { throw new Error('Storage unavailable'); } }));
 });

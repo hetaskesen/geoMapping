@@ -13,3 +13,23 @@ export function sourceHistoryFilter(sources, defaultDays, overrides, free, now) 
       : `source_id.eq.${source.id}`;
   }).join(',');
 }
+
+export const DEFAULT_SOURCE_HISTORY = { historyDays: 14, sourceHistoryDays: {} };
+const HISTORY_OPTIONS = new Set([0, 1, 3, 7, 14, 30]);
+
+export function readSourceHistory(userId, storage) {
+  try {
+    const saved = JSON.parse((storage ?? globalThis.localStorage).getItem(`geomapper-source-history:${userId}`));
+    if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return {};
+    return Object.fromEntries(Object.entries(saved).filter(([, value]) => value && typeof value === 'object' && !Array.isArray(value)).map(([mapId, value]) => [mapId, {
+      historyDays: HISTORY_OPTIONS.has(value.historyDays) ? value.historyDays : 14,
+      sourceHistoryDays: Object.fromEntries(Object.entries(value.sourceHistoryDays && typeof value.sourceHistoryDays === 'object' ? value.sourceHistoryDays : {}).filter(([, days]) => HISTORY_OPTIONS.has(days))),
+    }]));
+  } catch { return {}; }
+}
+
+export function saveSourceHistory(userId, preferences, storage) {
+  try {
+    (storage ?? globalThis.localStorage).setItem(`geomapper-source-history:${userId}`, JSON.stringify(preferences));
+  } catch { /* Filters still work when browser storage is unavailable. */ }
+}

@@ -21,6 +21,13 @@ export function updateSection(post) {
   return 'general';
 }
 
+export function updateMatchesSection(post, section) {
+  if (section === 'all') return true;
+  // A report can have a usable location and still need review for other details.
+  if (section === 'mapped') return (post.events || []).some(event => locationDisplay(eventMapPoint(event)).mode !== 'unmapped');
+  return updateSection(post) === section;
+}
+
 export function groupUpdatesByDay(posts) {
   const days = new Map();
   for (const post of [...posts].sort(newestFirst)) {

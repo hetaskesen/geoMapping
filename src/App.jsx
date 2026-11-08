@@ -5,7 +5,7 @@ import UpdatesPanel from './UpdatesPanel.jsx';
 import Feedback from './Feedback.jsx';
 import PublicDataDetails, { PublicDataDialog } from './PublicData.jsx';
 import { recordUserEvent } from './lib/userEvents.js';
-import { historyDaysForSource, sourceHistoryFilter } from './lib/sourceHistory.js';
+import { DEFAULT_SOURCE_HISTORY, historyDaysForSource, readSourceHistory, saveSourceHistory, sourceHistoryFilter } from './lib/sourceHistory.js';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import './App.css';
 import MapGraphic from './MapGraphic.jsx';
@@ -135,7 +135,7 @@ function App() {
     {page === 'why-us' && <main className="section-wrap page-content"><div className="page-heading"><div className="eyebrow">CHOSEN BY YOU. MAPPED FOR YOUR COMMUNITY.</div><h1>The sources you trust.<br />One shared <em>view.</em></h1><p className="lead">For communities and diaspora groups following conflicts, disasters, and local issues that receive little wider coverage. The goal is less time reading separate feeds and locating each report by hand.</p></div><Comparison /><div className="center-cta"><h2>Keep your community in the picture.</h2><a className="button" href="#signup">Set up your sources <Icon name="arrow" size={18} /></a></div></main>}
     {page === 'pricing' && <Pricing user={user} onPlanChange={async () => setUser(await readProfile(user.id))} />}
     {['signup', 'login'].includes(page) && <Auth key={page} signup={page === 'signup'} />}
-    {workspace && !authLoading && (user ? <Workspace key={user.id} requestedMapId={requestedMapId} notify={setNotice} plan={currentPlan} /> : <div className="gate section-wrap"><Icon name="map" size={42} /><h1>Your sources start here.</h1><p>Log in to save your map and sources.</p><a className="button" href="#login">Log in to continue <Icon name="arrow" size={18} /></a></div>)}
+    {workspace && !authLoading && (user ? <Workspace key={user.id} userId={user.id} requestedMapId={requestedMapId} notify={setNotice} plan={currentPlan} /> : <div className="gate section-wrap"><Icon name="map" size={42} /><h1>Your sources start here.</h1><p>Log in to save your map and sources.</p><a className="button" href="#login">Log in to continue <Icon name="arrow" size={18} /></a></div>)}
     {shareToken && !authLoading && <SharedMap key={shareToken} token={shareToken} user={user} />}
     {page === 'colors' && <Colors theme={theme} setTheme={setTheme} notify={setNotice} />}
     {['settings', 'plans'].includes(page) && !authLoading && (user ? page === 'plans' ? <Pricing user={user} onPlanChange={async () => setUser(await readProfile(user.id))} /> : <main className="section-wrap page-content"><div className="page-heading"><span className="eyebrow">YOUR ACCOUNT</span><h1>Your <em>settings.</em></h1><p className="lead">Make yourself at home. Manage your profile and plan.</p></div><div className="account-settings"><form className="settings-card" onSubmit={e => {
@@ -327,7 +327,7 @@ function HistorySelect({ value, onChange, label, free }) {
     {[1, 3, 7, 14, ...(free ? [] : [30, 0])].map(days => <option key={days} value={days}>{days ? `${days} ${days === 1 ? 'day' : 'days'}` : 'All history'}</option>)}
   </select>;
 }
-function Workspace({ notify, plan, requestedMapId }) {
+function Workspace({ notify, plan, requestedMapId, userId }) {
   const canShare = canShareMap(plan);
   const sourceLimit = plan === 'Free' ? 3 : Infinity;
   const viewedMap = useRef(null);
@@ -356,8 +356,20 @@ function Workspace({ notify, plan, requestedMapId }) {
     viewedMap.current = requestedMapId;
     void recordUserEvent('map_viewed', `map_viewed:${crypto.randomUUID()}`, requestedMapId);
   }, [requestedMapId, mapId, loading]);
-  const [historyDays, setHistoryDays] = useState(14);
-  const [sourceHistoryDays, setSourceHistoryDays] = useState({});
+  const [historyPreferences, setHistoryPreferences] = useState(() => readSourceHistory(userId));
+  const { historyDays, sourceHistoryDays } = historyPreferences[requestedMapId] || DEFAULT_SOURCE_HISTORY;
+  useEffect(() => { saveSourceHistory(userId, historyPreferences); }, [userId, historyPreferences]);
+  const setAllSourceHistory = days => {
+    setHistoryPreferences(previous => ({ ...previous, [requestedMapId]: { historyDays: days, sourceHistoryDays: {} } }));
+    setFocusRequest(null);
+  };
+  const setOneSourceHistory = (sourceId, days) => {
+    setHistoryPreferences(previous => {
+      const current = previous[requestedMapId] || DEFAULT_SOURCE_HISTORY;
+      return { ...previous, [requestedMapId]: { ...current, sourceHistoryDays: { ...current.sourceHistoryDays, [sourceId]: days } } };
+    });
+    setFocusRequest(null);
+  };
   const freeHistory = plan === 'Free';
   const effectiveDays = historyDaysForSource('', historyDays, {}, freeHistory);
   const sourceDayValues = sources.map(item => historyDaysForSource(item.id, historyDays, sourceHistoryDays, freeHistory));
@@ -509,10 +521,10 @@ function Workspace({ notify, plan, requestedMapId }) {
 
       <TelegramConnection onConnectedChange={setTelegramConnected} />
       <div className="source-heading"><h3>Your sources</h3><span>{sources.length} / {sourceLimit === Infinity ? '∞' : sourceLimit}</span></div>
-      {sources.length > 0 && <div className="source-history-all"><span>All sources</span><HistorySelect value={allHistoryValue} free={freeHistory} label="Days of updates for all sources" onChange={days => { setHistoryDays(days); setSourceHistoryDays({}); setFocusRequest(null); }} /></div>}
+      {sources.length > 0 && <div className="source-history-all"><span>All sources</span><HistorySelect value={allHistoryValue} free={freeHistory} label="Days of updates for all sources" onChange={setAllSourceHistory} /></div>}
       <div className="source-list">{sources.map((item, index) => <div className="source-row" key={item.id}>
         <button className={`source-item ${selectedId === item.id ? 'selected' : ''}`} onClick={() => setSelectedId(item.id)}><span className="source-number">{String(index + 1).padStart(2, '0')}</span><span><strong>{item.title}</strong><small>{item.status === 'imported' ? 'Imported' : item.status === 'failed' ? 'Import failed' : 'Awaiting collection'}</small></span></button>
-        <HistorySelect value={historyDaysForSource(item.id, historyDays, sourceHistoryDays, freeHistory)} free={freeHistory} label={`Days of updates for ${item.title}`} onChange={days => { setSourceHistoryDays(previous => ({ ...previous, [item.id]: days })); setFocusRequest(null); }} />
+        <HistorySelect value={historyDaysForSource(item.id, historyDays, sourceHistoryDays, freeHistory)} free={freeHistory} label={`Days of updates for ${item.title}`} onChange={days => setOneSourceHistory(item.id, days)} />
       </div>)}</div>
       {sources.length === 0 && <p className="source-empty">Get U.S. public updates or add a Telegram channel you trust.</p>}
       <button className="add-source" onClick={() => { setSourceError(''); setAdding(true); }} disabled={busy || !telegramConnected || sources.length >= sourceLimit}><Icon name="plus" size={16} /> Add a Telegram source</button>

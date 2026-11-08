@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import mapboxgl from 'mapbox-gl';
 import 'mapbox-gl/dist/mapbox-gl.css';
+import { reportPresentation } from './lib/reportPresentation.js';
 import kurdistanOutline from './data/kurdistan-outline.json';
 import { DEFAULT_LOCATION_THRESHOLD, geographicBounds, groupMapReports, locationDisplay } from './lib/locationDisplay.js';
 
@@ -16,11 +17,12 @@ function locationPopup(group) {
   const root = document.createElement('section');
   root.className = 'location-report-popup';
   const heading = document.createElement('h3');
-  heading.textContent = `${group.reports.length} ${group.reports.length === 1 ? 'message' : 'messages'} at this map location`;
+  const observationsOnly = group.reports.every(report => report.assessment?.date_basis === 'observation_date');
+  heading.textContent = `${group.reports.length} ${observationsOnly ? (group.reports.length === 1 ? 'observation' : 'observations') : (group.reports.length === 1 ? 'report' : 'reports')} at this map location`;
   root.append(heading);
   const note = document.createElement('p');
   note.className = 'location-popup-note';
-  note.textContent = 'Newest sent first. Shared map positions do not imply the same incident or an exact site.';
+  note.textContent = observationsOnly ? 'Latest locations reported by the publishers. These are observations, not live tracking.' : 'Newest first. Reports at the same position may describe different events.';
   root.append(note);
   const list = document.createElement('div');
   list.className = 'location-popup-scroll';
@@ -30,15 +32,18 @@ function locationPopup(group) {
     const article = document.createElement('article');
     const meta = document.createElement('p');
     meta.className = 'location-popup-meta';
-    meta.textContent = [report.sourceTitle, Number.isFinite(Date.parse(report.reportedAt))
-      ? report.assessment?.date_basis === 'publication_date'
-        ? new Date(report.reportedAt).toLocaleDateString(undefined, { timeZone: 'America/New_York' })
-        : new Date(report.reportedAt).toLocaleString()
-      : 'Date unavailable'].filter(Boolean).join(' · ');
+    const presentation = reportPresentation(report);
+    meta.textContent = [report.sourceTitle, !presentation.observation && presentation.date].filter(Boolean).join(' · ');
     const title = document.createElement('strong');
     const publicNotice = report.mediaType === 'public_update' || report.assessment?.date_basis === 'publication_date';
-    title.textContent = publicNotice ? (report.text?.split(/\n/)[0] || report.labels[0]) : report.labels.join('\n');
+    title.textContent = presentation.title;
     article.append(meta, title);
+    if (presentation.observation) {
+      const observed = document.createElement('p');
+      observed.className = 'location-popup-note';
+      observed.textContent = `${presentation.observationLabel}: ${presentation.date}`;
+      article.append(observed);
+    }
     if (report.assessment?.time_status === 'planned') {
       const planned = document.createElement('p');
       planned.className = 'location-popup-note';

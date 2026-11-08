@@ -47,6 +47,7 @@ def record(provider, external_id, title, when, url, geometry, raw):
     assessment = {'precision': 'reported_point', 'resolution_status': 'source_coordinates',
                   'assertion': 'reported', 'time_status': 'observed', 'date_basis': 'observation_date',
                   'extraction_method': 'publisher_coordinates_v1',
+                  'categories': [category['title'] for category in raw.get('categories', []) if isinstance(category, dict) and isinstance(category.get('title'), str)],
                   'note': 'Location supplied by the publisher; it may be approximate or revised.'}
     if raw.get('closed'):
         assessment['note'] += ' Publisher marks this event as closed.'
@@ -58,7 +59,7 @@ def record(provider, external_id, title, when, url, geometry, raw):
     else:
         assessment.update(precision='unknown', resolution_status='no_geography', note='No supported geography supplied by the publisher.')
     return {'ident': ident, 'when': when, 'text': title, 'url': url,
-            'raw': {**raw, 'provider_keys': [provider], 'structured_public': True, 'external_id': str(external_id), 'geometry': geometry},
+            'raw': {**raw, 'provider_keys': [provider], 'structured_public': True, 'presentation_version': 1, 'external_id': str(external_id), 'geometry': geometry},
             'events': [{'title': title, 'latitude': latitude, 'longitude': longitude, 'location_assessment': assessment}]}
 
 
