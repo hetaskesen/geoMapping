@@ -1,0 +1,6 @@
+{
+  "providers": [
+    {"key":"usgs_earthquakes","title":"Earthquakes · USGS","description":"Worldwide earthquakes of magnitude 2.5 and above. Locations and magnitudes come from USGS and can be revised.","url":"https://earthquake.usgs.gov/","api_url":"https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/2.5_month.geojson","interval_seconds":900},
+    {"key":"nasa_eonet","title":"Natural events · NASA EONET","description":"Worldwide wildfires, storms, volcanoes and other events catalogued by NASA EONET. Coverage is curated, not exhaustive.","url":"https://eonet.gsfc.nasa.gov/","api_url":"https://eonet.gsfc.nasa.gov/api/v3/events?status=all&days=30","interval_seconds":3600}
+  ]
+}

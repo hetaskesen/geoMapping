@@ -13,8 +13,37 @@ from zoneinfo import ZoneInfo
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from government.collect import PROVIDERS, OfficialClient, collect, message_rows
+from government.natural import PROVIDERS as NATURAL_PROVIDERS, collect as collect_natural
 
 LOCK = 784192038
+
+
+def import_natural(db, job):
+    from psycopg.types.json import Jsonb
+    provider = NATURAL_PROVIDERS[job['provider_key']]
+    rows, issues = collect_natural(provider['key'])
+    with db.transaction():
+        for row in rows:
+            old = db.execute("select id,text,raw_json,published_at,url from public.messages where source_id is null and channel_id=-2 and message_id=%s for update", (row['ident'],)).fetchone()
+            if old and old['text'] == row['text'] and old['raw_json'] == row['raw'] and old['published_at'] == row['when'] and old['url'] == row['url']:
+                continue
+            message = db.execute("""insert into public.messages(source_id,channel_id,message_id,published_at,text,url,media_type,raw_json)
+                values(null,-2,%s,%s,%s,%s,'public_update',%s)
+                on conflict(channel_id,message_id) where source_id is null do update set
+                text=excluded.text,published_at=excluded.published_at,url=excluded.url,raw_json=excluded.raw_json returning id""",
+                (row['ident'],row['when'],row['text'],row['url'],Jsonb(row['raw']))).fetchone()['id']
+            db.execute('delete from public.events where message_id=%s', (message,))
+            for event in row['events']:
+                db.execute("insert into public.events(message_id,title,latitude,longitude,occurred_at,location_assessment) values(%s,%s,%s,%s,%s,%s)",
+                           (message,event['title'],event['latitude'],event['longitude'],row['when'],Jsonb(event['location_assessment'])))
+            db.execute("""insert into public.location_jobs(message_id,status) values(%s,'completed')
+                on conflict(message_id) do update set revision=public.location_jobs.revision+1,
+                status='completed',attempts=0,error=null,updated_at=now()""", (message,))
+        db.execute("""update public.public_notice_feeds set status=%s,document_count=%s,detail=%s,
+            checked_at=now(),next_attempt_at=now()+(%s * interval '1 second') where provider_key=%s""",
+            ('partial' if issues else 'completed',len(rows),' '.join(issues) or None,provider['interval_seconds'],provider['key']))
+        db.execute('select private.sync_public_subscribers()')
+    print(f"Public data {provider['key']}: {len(rows)} records; publisher coordinates, no model calls.", flush=True)
 
 
 def process_one(db):
@@ -25,8 +54,11 @@ def process_one(db):
         where j.provider_key=due.provider_key returning j.*""").fetchone()
     if not job:
         return False
-    provider = PROVIDERS[job['provider_key']]
+    provider = NATURAL_PROVIDERS.get(job['provider_key']) or PROVIDERS[job['provider_key']]
     try:
+        if job['provider_key'] in NATURAL_PROVIDERS:
+            import_natural(db, job)
+            return True
         # Retrieve notices published within the last 30 days.
         today = datetime.now(ZoneInfo('America/New_York')).date()
         with closing(OfficialClient(provider)) as client:

@@ -28,6 +28,7 @@ def requeue_source(db, source_id):
     return db.execute("""update public.location_jobs j set status='queued', attempts=0,
         revision=revision+1, next_attempt_at=now(), error=null, updated_at=now()
         where j.message_id in (select coalesce(m.shared_message_id,m.id) from public.messages m where m.source_id=%s)
+        and not exists(select 1 from public.messages c where c.id=j.message_id and c.raw_json @> '{"structured_public":true}'::jsonb)
         and j.status in ('completed','failed')""", (source_id,)).rowcount
 
 
@@ -56,6 +57,7 @@ def process_one(db, model, geocode):
     job = db.execute("""update public.location_jobs j set status='running',attempts=attempts+1,updated_at=now()
         from (select q.message_id from public.location_jobs q join public.messages original on original.id=q.message_id
               where q.status='queued' and original.shared_message_id is null
+              and not coalesce(original.raw_json @> '{"structured_public":true}'::jsonb,false)
               and q.next_attempt_at<=now() order by q.next_attempt_at,q.message_id limit 1) due,
              public.messages m
         where j.message_id=due.message_id and m.id=j.message_id and j.status='queued'

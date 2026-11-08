@@ -76,14 +76,15 @@ export function locationDisplay(point, threshold = DEFAULT_LOCATION_THRESHOLD) {
   const percent = Number.isFinite(assessment.percent) && assessment.percent >= 0
     && assessment.percent <= 100 ? assessment.percent : null;
   const calibrated = assessment.calibrated === true;
-  const score = percent === null ? 'Location confidence not assessed'
+  const publisherCoordinates = assessment.extraction_method === 'publisher_coordinates_v1' && assessment.resolution_status === 'source_coordinates';
+  const score = publisherCoordinates ? 'Location supplied by the publisher' : percent === null ? 'Location confidence not assessed'
     : `${calibrated ? 'Location confidence' : 'Location evidence score'}: ${percent}%${calibrated ? '' : ' (uncalibrated)'}`;
-  const low = percent === null || percent < threshold;
+  const low = !publisherCoordinates && (percent === null || percent < threshold);
   const area = validArea(assessment.geometry) && typeof assessment.geometry_source === 'string'
     && assessment.geometry_source.trim() ? assessment.geometry : null;
   const coordinate = validCoordinate(point.coordinates);
   const mode = area ? 'area' : !coordinate ? 'unmapped'
-    : assessment.precision === 'site' && calibrated && !low ? 'point' : 'uncertain';
+    : publisherCoordinates || (assessment.precision === 'site' && calibrated && !low) ? 'point' : 'uncertain';
   const precision = typeof assessment.precision === 'string' ? assessment.precision : 'unknown';
   const notes = [score, `Location precision: ${precision}`];
   if (low) notes.push(calibrated && percent !== null && percent < 50

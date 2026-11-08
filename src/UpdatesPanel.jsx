@@ -80,7 +80,7 @@ export default function UpdatesPanel({ sources, historyFilter, refreshKey, onRef
           const label = UPDATE_SECTIONS.find(([key]) => key === bucket)[1];
           return <article key={post.id} className="update-card">
             <div className="update-meta"><strong>{sourceNames.get(post.source_id) || 'Source'}</strong>
-              <time dateTime={post.published_at}>{post.media_type === 'public_update' ? 'Publication date' : Number.isFinite(Date.parse(post.published_at)) ? new Date(post.published_at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : 'Unknown time'}</time></div>
+              <time dateTime={post.published_at}>{post.media_type === 'public_update' ? ((post.events || []).some(event => event.location_assessment?.date_basis === 'observation_date') ? 'Observation date' : 'Publication date') : Number.isFinite(Date.parse(post.published_at)) ? new Date(post.published_at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : 'Unknown time'}</time></div>
             <span className={`update-badge update-${bucket}`}>{label}</span>
             {(post.events || []).some(event => event.location_assessment?.time_status === 'planned') && <p className="update-note">Includes planned or proposed activity; approval or completion is not established.</p>}
             <p className="update-text">{post.media_type === 'public_update' ? (post.text?.split(/\n/)[0] || 'Public notice') : (post.text || 'Media post without a text caption.')}</p>

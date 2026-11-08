@@ -3,6 +3,7 @@ import TelegramMessages from './TelegramMessages.jsx';
 import GovernmentUpdates, { PublicUpdatesDialog } from './GovernmentUpdates.jsx';
 import UpdatesPanel from './UpdatesPanel.jsx';
 import Feedback from './Feedback.jsx';
+import PublicDataDetails, { PublicDataDialog } from './PublicData.jsx';
 import { recordUserEvent } from './lib/userEvents.js';
 import { historyDaysForSource, sourceHistoryFilter } from './lib/sourceHistory.js';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -343,6 +344,7 @@ function Workspace({ notify, plan, requestedMapId }) {
   const [selectedId, setSelectedId] = useState(null);
   const [adding, setAdding] = useState(false);
   const [showPublicUpdates, setShowPublicUpdates] = useState(false);
+  const [showPublicData, setShowPublicData] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
   const [showSharing, setShowSharing] = useState(false);
@@ -467,6 +469,16 @@ function Workspace({ notify, plan, requestedMapId }) {
     } catch (error) { setSourceError(error.message); }
     finally { setBusy(false); }
   };
+  const addPublicData = async provider => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const { data, error } = await supabase.rpc('add_public_data', { target_map: mapId, selected_provider: provider });
+      if (error) throw error;
+      setSelectedId(data); setReload(value => value + 1); setShowPublicData(false);
+      notify('Public source saved. Available observations are ready; new ones arrive with the next feed check.');
+    } finally { setBusy(false); }
+  };
   const getPublicUpdates = async topics => {
     if (busy) return;
     setBusy(true);
@@ -505,24 +517,25 @@ function Workspace({ notify, plan, requestedMapId }) {
       {sources.length === 0 && <p className="source-empty">Get U.S. public updates or add a Telegram channel you trust.</p>}
       <button className="add-source" onClick={() => { setSourceError(''); setAdding(true); }} disabled={busy || !telegramConnected || sources.length >= sourceLimit}><Icon name="plus" size={16} /> Add a Telegram source</button>
       <small className="source-limit">{plan === 'Free' ? 'Free plan · up to 3 sources.' : 'Unlimited sources.'}</small>
-      <button className="add-source government-source-button" disabled={busy || (!sources.some(item => item.kind === 'public_updates') && sources.length >= sourceLimit)} onClick={() => setShowPublicUpdates(true)}><Icon name="plus" size={16} /> Get public updates</button>
-      <small className="source-limit">U.S. federal notices · one source slot</small>
+      <button className="add-source government-source-button" disabled={busy} onClick={() => setShowPublicData(true)}><Icon name="plus" size={16} /> Add public data</button>
+      <small className="source-limit">Earthquakes, natural events and U.S. notices</small>
       <div className="sidebar-bottom"><div><Icon name="layers" size={18} /><span>{plan}</span></div><a href="#plans">Manage plan <span>↗</span></a><button className="sharing-info" disabled={!canShare} title={canShare ? 'Share your map' : 'Sharing requires Individual or Business Premium'} onClick={() => { if (canShare) setShowSharing(true); }}>{canShare ? 'Share map' : 'Sharing · Premium only'} <Icon name="arrow" size={14} /></button><div className="privacy">Private unless you share a link</div></div>
       </div>
     </aside>
     <section className="map-workspace" aria-label="Map workspace">
       <div className="map-toolbar"><div className="map-breadcrumb"><a href="#workspace">My maps</a> <span>/</span><strong>{name || 'Untitled map'}</strong></div><button className="tutorial-button" onClick={() => setShowHelp(!showHelp)}>ⓘ Tutorial</button><button className="button outline small" disabled={!canShare} title={canShare ? 'Share your map' : 'Sharing requires Individual or Business Premium'} onClick={() => { if (canShare) setShowSharing(true); }}>{canShare ? 'Share map' : 'Sharing · Premium only'}</button></div>
       <div className="workspace-content"><div className="map-canvas"><MapGraphic key={mapId} interactive points={points} focusRequest={focusRequest} /><div className="map-status">{counts.messages} messages on map · {counts.positions} locations <button onClick={() => setReload(value => value + 1)}>Refresh</button></div>
-        {!events.length && <div className="event-empty map-empty-summary"><Icon name="map" size={30} /><h2>{sources.length ? 'Your sources are saved.' : 'Start with sources you trust.'}</h2><p>{sources.length ? 'No event locations yet. Select a source to check import and location processing progress.' : 'Choose public update topics, or connect Telegram in the sidebar and add a channel.'}</p>{!sources.length && <button className="button small" disabled={busy} onClick={() => setShowPublicUpdates(true)}>Get public updates <Icon name="plus" size={16} /></button>}</div>}
-        {source && <div className={`place-card ${source.kind === 'public_updates' ? 'government-source-card' : ''}`}><button className="place-close" aria-label="Close source details" onClick={() => setSelectedId(null)}><Icon name="close" size={16} /></button><span className="eyebrow">SELECTED SOURCE</span><h3>{source.title}</h3><a className="source-url" href={source.url} target="_blank" rel="noreferrer">Open source ↗</a>{source.kind === 'public_updates' ? <GovernmentUpdates key={source.id} sourceId={source.id} onRefresh={topics => getPublicUpdates(topics).catch(() => {})} /> : <TelegramMessages key={source.id} sourceId={source.id} />}<button className="reset-button" disabled={busy} onClick={() => removeSource(source.id)}>Remove source</button></div>}
+        {!events.length && <div className="event-empty map-empty-summary"><Icon name="map" size={30} /><h2>{sources.length ? 'Your sources are saved.' : 'Start with sources you trust.'}</h2><p>{sources.length ? 'No event locations yet. Select a source to check import and location processing progress.' : 'Choose public update topics, or connect Telegram in the sidebar and add a channel.'}</p>{!sources.length && <button className="button small" disabled={busy} onClick={() => setShowPublicData(true)}>Add public data <Icon name="plus" size={16} /></button>}</div>}
+        {source && <div className={`place-card ${source.kind !== 'telegram' ? 'government-source-card' : ''}`}><button className="place-close" aria-label="Close source details" onClick={() => setSelectedId(null)}><Icon name="close" size={16} /></button><span className="eyebrow">SELECTED SOURCE</span><h3>{source.title}</h3><a className="source-url" href={source.url} target="_blank" rel="noreferrer">Open source ↗</a>{source.kind === 'public_updates' ? <GovernmentUpdates key={source.id} sourceId={source.id} onRefresh={topics => getPublicUpdates(topics).catch(() => {})} /> : source.kind === 'public_data' ? <PublicDataDetails key={source.id} source={source} /> : <TelegramMessages key={source.id} sourceId={source.id} />}<button className="reset-button" disabled={busy} onClick={() => removeSource(source.id)}>Remove source</button></div>}
 
       </div>
       <UpdatesPanel key={`${mapId}:${sources.map(source => source.id).sort().join(',')}`} sources={sources} historyFilter={historyFilter} refreshKey={reload}
         onRefresh={() => setReload(value => value + 1)} onShowLocation={point => setFocusRequest({ point })} />
       </div>
     </section>
-    {showHelp && <div className="help-panel"><button className="place-close" aria-label="Close tutorial" onClick={() => setShowHelp(false)}><Icon name="close" /></button><span className="eyebrow">FROM SOURCES TO EVENTS</span><h2>Choose your sources.</h2><ol><li>Name the map for the region or issue you follow.</li><li>Choose Get public updates and select nationwide infrastructure, funding or environmental topics.</li><li>You can also add Telegram channels you trust.</li><li>Connect Telegram in the sidebar, then add a channel and choose how many days of messages to import. You can review the imported posts in source details.</li><li>Premium users will be able to create share links. Visitors see the latest update at link creation; signing up for free unlocks later updates.</li></ol><p className="muted">Your map and sources are saved to your account. Imports use your connected Telegram account. The Telegram and location workers process imported reports. Use Refresh to load the latest event locations. Sharing is available on Premium plans. Reports will not be independently verified.</p><button className="button small" onClick={() => setShowHelp(false)}>Got it <Icon name="arrow" size={16} /></button></div>}
+    {showHelp && <div className="help-panel"><button className="place-close" aria-label="Close tutorial" onClick={() => setShowHelp(false)}><Icon name="close" /></button><span className="eyebrow">FROM SOURCES TO EVENTS</span><h2>Choose your sources.</h2><ol><li>Name the map for the region or issue you follow.</li><li>Choose Add public data for earthquakes, natural events or U.S. public notices.</li><li>You can also add Telegram channels you trust.</li><li>Connect Telegram in the sidebar, then add a channel and choose how many days of messages to import. You can review the imported posts in source details.</li><li>Premium users will be able to create share links. Visitors see the latest update at link creation; signing up for free unlocks later updates.</li></ol><p className="muted">Your map and sources are saved to your account. Imports use your connected Telegram account. The Telegram and location workers process imported reports. Use Refresh to load the latest event locations. Sharing is available on Premium plans. Reports will not be independently verified.</p><button className="button small" onClick={() => setShowHelp(false)}>Got it <Icon name="arrow" size={16} /></button></div>}
     {showSharing && canShare && <SharingDialog mapId={mapId} plan={plan} onClose={() => setShowSharing(false)} />}
+    {showPublicData && <PublicDataDialog sources={sources} sourceLimit={sourceLimit} busy={busy} onAdd={addPublicData} onGovernment={() => { setShowPublicData(false); setShowPublicUpdates(true); }} onClose={() => setShowPublicData(false)} />}
     {showPublicUpdates && <PublicUpdatesDialog key={mapId} sourceId={sources.find(item => item.kind === 'public_updates')?.id} onSubmit={getPublicUpdates} onClose={() => setShowPublicUpdates(false)} busy={busy} />}
     {adding && <SourceDialog onClose={() => setAdding(false)} onSubmit={addSource} error={sourceError} busy={busy} />}
   </main>;

@@ -60,3 +60,13 @@ test('worldwide bounds include actual points and supplied areas, not missing coo
   ]), [[15, -4], [44, 50]]);
   assert.equal(geographicBounds([{ coordinates: [null, null] }]), null);
 });
+
+test('publisher coordinates display directly without inventing a confidence percentage', () => {
+  const display = locationDisplay({ coordinates: [44.1, 37.2], label: 'USGS earthquake', assessment: {
+    precision: 'reported_point', resolution_status: 'source_coordinates', extraction_method: 'publisher_coordinates_v1',
+  } });
+  assert.equal(display.mode, 'point');
+  assert.equal(display.percent, null);
+  assert.equal(display.low, false);
+  assert.match(display.description, /supplied by the publisher/);
+});

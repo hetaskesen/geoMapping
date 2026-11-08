@@ -105,3 +105,42 @@ python scripts/government_worker.py --audit infrastructure funding environment
 
 Official API documentation:
 https://www.federalregister.gov/developers/documentation/api/v1
+
+Shared natural-event feeds
+--------------------------
+Apply 20261108070000_shared_natural_events.sql and restart the public collection
+and location workers with the new code. Existing sources and notices are retained.
+The Add public data menu offers USGS magnitude 2.5+ earthquakes and NASA EONET
+natural events. Each feed takes one source slot; every map reads the same cache.
+The existing combined Render worker starts collection automatically.
+
+USGS uses its past-30-days GeoJSON summary, checked every 15 minutes. EONET v3
+uses status=all and days=30, checked hourly. Dates are observation dates, which
+can be approximate. For moving NASA events the newest dated geometry is used;
+polygon areas are retained without inventing a centroid. Original links point to
+the publisher/reference source. EONET is curated and not exhaustive.
+
+These records use canonical channel_id=-2, separate from Federal Register chunks
+(channel_id=-1). Publisher geometry is validated and inserted directly as events.
+Structured records never enter the extraction queue; source reprocessing skips
+them too. Identical refreshes preserve event IDs. Revised geometry replaces the
+cached event and propagates to all subscribers without model calls. Collection
+failure preserves existing data and retries after one hour. Adding a subscription
+never advances the global feed schedule.
+
+python -m unittest government.test_natural -v
+python supabase/tests/check_limits.py --government --telegram
+
+Kurdistan outline
+-----------------
+src/data/kurdistan-outline.json is an outline-only contextual map layer. It is a
+generalized hand trace of the main contiguous Kurdish-inhabited shading on the
+public-domain CIA 1992 reference reproduced at:
+https://commons.wikimedia.org/wiki/File:Kurdish-inhabited_area_by_CIA_(1992)_box_inset_removed.jpg
+It is georeferenced using named cities and is approximate, historical geography;
+it is not a surveyed or current administrative boundary. Detached settlement
+areas are not joined to invent a larger continuous territory. The UI exposes its
+source/date, lets users hide the outline, and offers a View region action.
+Regenerate the checked-in GeoJSON with scripts/build_kurdistan_outline.py (NumPy
+is required only for regeneration). No map download or model call is needed at
+runtime for this layer.

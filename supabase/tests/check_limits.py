@@ -95,7 +95,7 @@ with tempfile.TemporaryDirectory(prefix='geomapper-quota-') as directory:
             print(result.stderr.strip())
         if args.government:
             environment = dict(os.environ, DATABASE_URL=f'host={temp} port=55439 dbname=postgres')
-            result = run([sys.executable, '-m', 'unittest', 'government.test_worker', 'location_poc.test_production', '-v'], cwd=ROOT, env=environment)
+            result = run([sys.executable, '-m', 'unittest', 'government.test_worker', 'government.test_natural', 'location_poc.test_production', '-v'], cwd=ROOT, env=environment)
             print(result.stderr.strip())
         owner = '44444444-4444-4444-8444-444444444444'
         sql(f"insert into auth.users(id) values ('{owner}');")

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import mapboxgl from 'mapbox-gl';
 import 'mapbox-gl/dist/mapbox-gl.css';
+import kurdistanOutline from './data/kurdistan-outline.json';
 import { DEFAULT_LOCATION_THRESHOLD, geographicBounds, groupMapReports, locationDisplay } from './lib/locationDisplay.js';
 
 const token = import.meta.env.VITE_MAPBOX_ACCESS_TOKEN?.trim();
@@ -77,6 +78,7 @@ export default function MapGraphic({ interactive = false, points = exampleReport
   const fitted = useRef('');
   const openedReport = useRef(null);
   const [error, setError] = useState('');
+  const [showKurdistan, setShowKurdistan] = useState(true);
   const threshold = DEFAULT_LOCATION_THRESHOLD;
 
   useEffect(() => {
@@ -97,7 +99,15 @@ export default function MapGraphic({ interactive = false, points = exampleReport
       instance.current = map;
       fitted.current = '';
       map.on('error', () => setError('Mapbox could not load the map. Check your access token, allowed URLs, and network connection.'));
-      map.on('load', () => setError(''));
+      map.on('load', () => {
+        setError('');
+        if (interactive) {
+          map.addSource('kurdistan-region', { type: 'geojson', data: kurdistanOutline,
+            attribution: 'Kurdistan outline: CIA (1992), generalized' });
+          map.addLayer({ id: 'kurdistan-outline', type: 'line', source: 'kurdistan-region',
+            paint: { 'line-color': '#397773', 'line-width': 2, 'line-dasharray': [3, 2], 'line-opacity': 0.85 } });
+        }
+      });
       if (interactive) {
         map.addControl(new mapboxgl.NavigationControl(), 'bottom-right');
         map.addControl(new mapboxgl.ScaleControl(), 'bottom-left');
@@ -116,6 +126,14 @@ export default function MapGraphic({ interactive = false, points = exampleReport
       instance.current = null;
     };
   }, [interactive]);
+
+  useEffect(() => {
+    const map = instance.current;
+    if (!map || !interactive) return;
+    const update = () => { if (map.getLayer('kurdistan-outline')) map.setLayoutProperty('kurdistan-outline', 'visibility', showKurdistan ? 'visible' : 'none'); };
+    if (map.isStyleLoaded()) update(); else map.on('load', update);
+    return () => { map.off('load', update); };
+  }, [showKurdistan, interactive]);
 
   useEffect(() => {
     const map = instance.current;
@@ -209,7 +227,9 @@ export default function MapGraphic({ interactive = false, points = exampleReport
     {message && <div className="map-load-message" role="status">{message}</div>}
     {interactive && <details className="location-map-key">
       <summary>About map locations</summary>
-      <p>● Specific site · ◌ Approximate or uncertain location · ▧ Reported area</p>
+      <div className="region-layer-controls"><label><input type="checkbox" checked={showKurdistan} onChange={event => setShowKurdistan(event.target.checked)} /> Kurdistan outline</label><button type="button" onClick={() => instance.current?.fitBounds([[37.8, 33.3], [48.8, 41.3]], { padding: 50, duration: 500 })}>View region</button></div>
+      <p>Dashed outline: approximate Kurdish-inhabited region, based on a <a href="https://commons.wikimedia.org/wiki/File:Kurdish-inhabited_area_by_CIA_(1992)_box_inset_removed.jpg" target="_blank" rel="noreferrer">1992 reference map</a>.</p>
+      <p>● Publisher location / supported site · ◌ Approximate or uncertain location · ▧ Reported area</p>
       <p>Numbers count reports at the same map position. Open a marker to read them and view location details.</p>
       <p>A marker shows where a report was placed, not a verified event. Reports without a usable location stay in Daily updates.</p>
       <p>Place data: <a href="https://www.geonames.org/" target="_blank" rel="noreferrer">GeoNames · CC BY 4.0</a></p>
