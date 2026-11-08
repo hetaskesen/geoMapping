@@ -21,7 +21,6 @@ export function eventMapPoint(event) {
     eventId: event.id, messageId: event.message_id, sourceId: event.messages?.source_id,
     text: event.messages?.text,
     mediaType: event.messages?.media_type,
-    noticeTitle: event.messages?.raw_json?.title,
     sourceUrl: event.messages?.url || event.source_url,
     reportedAt: event.messages?.published_at || event.reported_at };
 }

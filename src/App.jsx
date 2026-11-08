@@ -335,7 +335,7 @@ function Workspace({ notify, plan }) {
             // Page through events; do not silently truncate at the API row limit.
             for (let offset = 0; ; offset += 500) {
               const { data: batch, error: eventError } = await supabase.from('events')
-                .select('*,messages!inner(source_id,text,url,published_at,media_type,raw_json)')
+                .select('*,messages!inner(source_id,text,url,published_at,media_type)')
                 .in('messages.source_id', data.map(item => item.id)).order('id').range(offset, offset + 499);
               if (eventError) throw eventError;
               savedEvents.push(...batch);

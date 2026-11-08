@@ -30,7 +30,7 @@ export default function UpdatesPanel({ sources, refreshKey, onRefresh, onShowLoc
         if (scope) {
           for (let offset = 0; offset < pages * PAGE_SIZE; offset += PAGE_SIZE) {
             const { data, error } = await supabase.from('messages')
-              .select('id,source_id,text,published_at,url,media_type,raw_json,events(id,message_id,title,latitude,longitude,location_assessment),location_jobs(status,error)')
+              .select('id,source_id,text,published_at,url,media_type,events(id,message_id,title,latitude,longitude,location_assessment),location_jobs(status,error)')
               .in('source_id', scope.split(',')).order('published_at', { ascending: false })
               .order('id', { ascending: false }).range(offset, offset + PAGE_SIZE - 1);
             if (error) throw error;
@@ -83,7 +83,7 @@ export default function UpdatesPanel({ sources, refreshKey, onRefresh, onShowLoc
               <time dateTime={post.published_at}>{post.media_type === 'public_update' ? 'Publication date' : Number.isFinite(Date.parse(post.published_at)) ? new Date(post.published_at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : 'Unknown time'}</time></div>
             <span className={`update-badge update-${bucket}`}>{label}</span>
             {(post.events || []).some(event => event.location_assessment?.time_status === 'planned') && <p className="update-note">Includes planned or proposed activity; approval or completion is not established.</p>}
-            <p className="update-text">{post.media_type === 'public_update' ? (post.raw_json?.title || post.text?.split(/\n/)[0] || 'Public notice') : (post.text || 'Media post without a text caption.')}</p>
+            <p className="update-text">{post.media_type === 'public_update' ? (post.text?.split(/\n/)[0] || 'Public notice') : (post.text || 'Media post without a text caption.')}</p>
             {bucket === 'general' && <p className="update-note">No mapped event location is recorded for this message.</p>}
             {job?.status === 'failed' && <p className="update-note">Location processing needs attention. {job.error}</p>}
             {bucket === 'review' && job?.status !== 'failed' && <p className="update-note">Some location, assertion or timing details need review.</p>}

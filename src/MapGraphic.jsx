@@ -36,7 +36,7 @@ function locationPopup(group) {
       : 'Date unavailable'].filter(Boolean).join(' · ');
     const title = document.createElement('strong');
     const publicNotice = report.mediaType === 'public_update' || report.assessment?.date_basis === 'publication_date';
-    title.textContent = publicNotice ? (report.noticeTitle || report.text?.split(/\n/)[0] || report.labels[0]) : report.labels.join('\n');
+    title.textContent = publicNotice ? (report.text?.split(/\n/)[0] || report.labels[0]) : report.labels.join('\n');
     article.append(meta, title);
     if (report.assessment?.time_status === 'planned') {
       const planned = document.createElement('p');
