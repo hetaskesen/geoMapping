@@ -47,7 +47,7 @@ export default function TelegramConnection({ onConnectedChange }) {
   return <section className="telegram-connection" aria-label="Telegram account">
     <h3>Your Telegram account</h3>
     {step === 'loading' && <p role="status">Checking connection…</p>}
-    {step === 'connected' ? <><p>Telegram connected. Imports use your account.</p><button className="reset-button" disabled={busy} onClick={disconnect}>{busy ? 'Disconnecting…' : 'Disconnect Telegram'}</button></>
+    {step === 'connected' ? <><p>Connected · imports use your account.</p><button className="reset-button" disabled={busy} onClick={disconnect}>{busy ? 'Disconnecting…' : 'Disconnect Telegram'}</button></>
       : ['phone', 'code', 'password'].includes(step) && <form onSubmit={submit}>
         {step === 'phone' && <><p>Connect Telegram to import channels you can access. GeoMapper stores an encrypted session so it can read your chosen channels.</p><label>Phone number<input name="phone" type="tel" autoComplete="tel" placeholder="+12025550123" pattern="\+[1-9][0-9]{6,14}" maxLength={16} required disabled={busy} /></label></>}
         {step === 'code' && <><p>Enter the login code sent by Telegram. Check your Telegram app first.</p><label>Telegram code<input name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{4,8}" maxLength={8} required disabled={busy} /></label></>}
