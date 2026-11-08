@@ -31,14 +31,18 @@ export function PublicUpdatesDialog({ sourceId, onSubmit, onClose, busy }) {
       <button type="button" className="place-close" onClick={onClose} aria-label="Close public updates">×</button>
       <span className="eyebrow">UNITED STATES · NATIONWIDE</span>
       <h2 id="public-updates-title">Get public updates</h2>
-      <p>Choose topics to follow from the Federal Register.</p>
+      <p>Follow all topics or choose the ones you need. Notices come from the Federal Register.</p>
       <fieldset disabled={loading || busy}><legend>Topics</legend>
+        <label className="public-topic-option">
+          <input type="checkbox" checked={topics.length === registry.providers.length} onChange={event => setTopics(event.target.checked ? registry.providers.map(provider => provider.key) : [])} />
+          <span><strong>All topics</strong><small>Infrastructure, funding and environment</small></span>
+        </label>
         {registry.providers.map(provider => <label className="public-topic-option" key={provider.key}>
           <input type="checkbox" checked={topics.includes(provider.key)} onChange={event => setTopics(previous => event.target.checked ? [...previous, provider.key] : previous.filter(key => key !== provider.key))} />
           <span><strong>{provider.title}</strong><small>{provider.description}</small></span>
         </label>)}
       </fieldset>
-      <p className="muted">One source slot. Imports notices published in the last 30 days and checks daily while collection is running. This covers federal notices, rather than every government announcement. Updates without a named project location stay in the list.</p>
+      <p className="muted">Uses one source slot. Includes the last 30 days of notices, checked daily. Notices with a usable location appear on the map; all notices appear in Daily updates.</p>
       {sourceId && <p className="muted">Removing a topic stops its checks and removes updates supplied only by that topic.</p>}
       {error && <p className="form-error" role="alert">{error}</p>}
       <button className="button" disabled={busy || loading || !topics.length}>{busy ? 'Queuing…' : 'Import selected topics'}</button>

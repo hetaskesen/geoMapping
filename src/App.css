@@ -1930,3 +1930,5 @@ td {
 .public-topic-option { display: flex; align-items: flex-start; gap: 10px; padding: 10px 0; }
 .public-topic-option input { width: auto; margin-top: 4px; }
 .public-topic-option small { display: block; font-weight: normal; margin-top: 4px; }
+
+.header-actions .workspace-link { font-weight: 650; }

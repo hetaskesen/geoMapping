@@ -28,7 +28,7 @@ export function useAccount() {
             if (['SIGNED_IN', 'INITIAL_SESSION'].includes(event) && (!location.hash || ['#login', '#signup'].includes(location.hash) || location.hash.includes('access_token='))) {
               const returnShare = sessionStorage.getItem('geomapper-return-share');
               sessionStorage.removeItem('geomapper-return-share');
-              location.hash = returnShare ? `share/${returnShare}` : 'workspace';
+              location.hash = returnShare ? `share/${returnShare}` : 'home';
             }
           }
         } catch (error) {

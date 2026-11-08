@@ -35,7 +35,8 @@ function locationPopup(group) {
         : new Date(report.reportedAt).toLocaleString()
       : 'Date unavailable'].filter(Boolean).join(' · ');
     const title = document.createElement('strong');
-    title.textContent = report.labels.join('\n');
+    const publicNotice = report.mediaType === 'public_update' || report.assessment?.date_basis === 'publication_date';
+    title.textContent = publicNotice ? (report.noticeTitle || report.text?.split(/\n/)[0] || report.labels[0]) : report.labels.join('\n');
     article.append(meta, title);
     if (report.assessment?.time_status === 'planned') {
       const planned = document.createElement('p');
@@ -43,7 +44,7 @@ function locationPopup(group) {
       planned.textContent = 'Planned or proposed activity; approval or completion is not established.';
       article.append(planned);
     }
-    if (report.text) {
+    if (report.text && !publicNotice) {
       const text = document.createElement('p');
       text.className = 'location-popup-text';
       text.textContent = report.text;
