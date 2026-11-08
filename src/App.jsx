@@ -198,10 +198,9 @@ function SharingDialog({ onClose, mapId, plan }) {
   }, []);
   return <dialog className="modal source-dialog sharing-dialog" ref={dialog} onCancel={onClose} aria-labelledby="sharing-title">
     <button className="place-close" aria-label="Close sharing details" onClick={onClose}><Icon name="close" /></button>
-    <span className="eyebrow">PREMIUM SHARING</span><h2 id="sharing-title">Share a view.<br />Keep following together.</h2><div className="sharing-step"><span className="badge">PREMIUM OWNER</span><h3>Create a share link</h3><p>Sharing is included in Individual and Business Premium. Free accounts can follow shared maps. Each link saves the current map snapshot for visitors.</p></div>
-    <div className="sharing-step"><span className="badge">VISITOR</span><h3>View the public snapshot</h3><p>Visitors see the map through the latest update available when the share link was created.</p></div>
-    <div className="sharing-step"><span className="badge">FREE ACCOUNT</span><h3>See subsequent updates</h3><p>Signing up unlocks later updates from automated report collection. No premium subscription is required for now.</p></div>
-    <p className="muted">Anyone with this link can view the map name, event locations, titles, and original report links. Signed-in viewers can see later updates.</p>
+    <span className="eyebrow">PREMIUM SHARING</span><h2 id="sharing-title">Share your map</h2>
+    <p>Create a link anyone can open. Visitors see a snapshot from when you create the link. Signed-in viewers can refresh to see later updates.</p>
+    <p className="muted">The link includes the map name, mapped report titles, locations and original source links. Share it only with people you want to give access.</p>
     {error && <p role="alert">{error}</p>}
     {allowed ? url ? <><label>Share link<input value={url} readOnly onFocus={event => event.target.select()} /></label><button className="button small" onClick={copyLink}>{copied ? 'Copied' : 'Copy link'}</button></> : <button className="button small" disabled={busy} onClick={createLink}>{busy ? 'Creating…' : 'Create share link'}</button> : <p>Sharing requires Individual or Business Premium.</p>}
   </dialog>;
@@ -311,6 +310,14 @@ function Workspace({ notify, plan }) {
   const [showSharing, setShowSharing] = useState(false);
   const [sourceError, setSourceError] = useState('');
   const [focusRequest, setFocusRequest] = useState(null);
+  const [historyDays, setHistoryDays] = useState(14);
+  const effectiveDays = plan === 'Free' ? Math.min(historyDays || 14, 14) : historyDays;
+  const [historyNow, setHistoryNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setHistoryNow(Date.now()), 60000);
+    return () => clearInterval(timer);
+  }, []);
+  const since = effectiveDays ? new Date(historyNow - effectiveDays * 86400000).toISOString() : null;
   const points = useMemo(() => events.map(event => ({ ...eventMapPoint(event),
     sourceTitle: sources.find(source => source.id === event.messages?.source_id)?.title })), [events, sources]);
   const source = sources.find(item => item.id === selectedId);
@@ -336,7 +343,8 @@ function Workspace({ notify, plan }) {
             for (let offset = 0; ; offset += 500) {
               const { data: batch, error: eventError } = await supabase.from('events')
                 .select('*,messages!inner(source_id,text,url,published_at,media_type)')
-                .in('messages.source_id', data.map(item => item.id)).order('id').range(offset, offset + 499);
+                .in('messages.source_id', data.map(item => item.id))
+                .gte('messages.published_at', since || '1970-01-01T00:00:00.000Z').order('id').range(offset, offset + 499);
               if (eventError) throw eventError;
               savedEvents.push(...batch);
               if (batch.length < 500) break;
@@ -356,7 +364,7 @@ function Workspace({ notify, plan }) {
     load();
     const timer = setInterval(() => { if (!document.hidden) load(); }, 15000);
     return () => { active = false; clearInterval(timer); };
-  }, [mapId, reload]);
+  }, [mapId, reload, since]);
   const createMap = async () => {
     if (busy) return;
     setBusy(true);
@@ -439,16 +447,19 @@ function Workspace({ notify, plan }) {
       <small className="source-limit">{plan === 'Free' ? 'Free plan · up to 3 sources.' : `${plan} · unlimited saved sources.`}</small>
       <button className="add-source government-source-button" disabled={busy || (!sources.some(item => item.kind === 'public_updates') && sources.length >= sourceLimit)} onClick={() => setShowPublicUpdates(true)}><Icon name="plus" size={16} /> Get public updates</button>
       <small className="source-limit">United States · choose topics · one source slot · no Telegram connection needed</small>
-      <div className="sidebar-bottom"><div><Icon name="layers" size={18} /><span>{plan}</span></div><p className="muted">Imported reports are processed when the location worker is running.</p><a href="#plans">Manage plan <span>↗</span></a><button className="sharing-info" disabled={!canShare} title={canShare ? 'Share your map' : 'Sharing requires Individual or Business Premium'} onClick={() => { if (canShare) setShowSharing(true); }}>{canShare ? 'Share map' : 'Sharing · Premium only'} <Icon name="arrow" size={14} /></button><div className="privacy">Private map · no shared link yet</div></div>
+      <div className="sidebar-bottom"><div><Icon name="layers" size={18} /><span>{plan}</span></div><p className="muted">Imported reports are processed when the location worker is running.</p><a href="#plans">Manage plan <span>↗</span></a><button className="sharing-info" disabled={!canShare} title={canShare ? 'Share your map' : 'Sharing requires Individual or Business Premium'} onClick={() => { if (canShare) setShowSharing(true); }}>{canShare ? 'Share map' : 'Sharing · Premium only'} <Icon name="arrow" size={14} /></button><div className="privacy">Only people with a share link can view your map</div></div>
     </aside>
     <section className="map-workspace" aria-label="Map workspace">
       <div className="map-toolbar"><button className="icon-button" aria-label={collapsed ? 'Expand sources' : 'Collapse sources'} title={collapsed ? 'Expand sources' : 'Collapse sources'} aria-expanded={!collapsed} aria-controls="workspace-sources" onClick={() => setCollapsed(!collapsed)}><Icon name={collapsed ? 'expand' : 'collapse'} /></button><div className="map-breadcrumb">My maps <span>/</span><strong>{name || 'Untitled map'}</strong></div><button className="tutorial-button" onClick={() => setShowHelp(!showHelp)}>ⓘ Tutorial</button><button className="button outline small" disabled={!canShare} title={canShare ? 'Share your map' : 'Sharing requires Individual or Business Premium'} onClick={() => { if (canShare) setShowSharing(true); }}>{canShare ? 'Share map' : 'Sharing · Premium only'}</button></div>
+      <div className="history-toolbar"><label>Show updates from <select value={effectiveDays} onChange={event => { setHistoryDays(Number(event.target.value)); setFocusRequest(null); }}>
+        {[1, 3, 7, 14, ...(plan === 'Free' ? [] : [30, 0])].map(days => <option key={days} value={days}>{days ? `Last ${days} ${days === 1 ? 'day' : 'days'}` : 'All history'}</option>)}
+      </select></label><span className="muted">{plan === 'Free' ? 'Free includes the last 14 days.' : 'Based on source publication dates.'}</span></div>
       <div className="workspace-content"><div className="map-canvas"><MapGraphic key={mapId} interactive points={points} focusRequest={focusRequest} /><div className="map-status">{counts.messages} messages on map · {counts.positions} locations <button onClick={() => setReload(value => value + 1)}>Refresh</button></div>
         {!events.length && <div className="event-empty map-empty-summary"><Icon name="map" size={30} /><h2>{sources.length ? 'Your sources are saved.' : 'Start with sources you trust.'}</h2><p>{sources.length ? 'No event locations yet. Select a source to check import and location processing progress.' : 'Choose public update topics, or connect Telegram in the sidebar and add a channel.'}</p>{!sources.length && <button className="button small" disabled={busy} onClick={() => setShowPublicUpdates(true)}>Get public updates <Icon name="plus" size={16} /></button>}</div>}
         {source && <div className={`place-card ${source.kind === 'public_updates' ? 'government-source-card' : ''}`}><button className="place-close" aria-label="Close source details" onClick={() => setSelectedId(null)}><Icon name="close" size={16} /></button><span className="eyebrow">SELECTED SOURCE</span><h3>{source.title}</h3><a className="source-url" href={source.url} target="_blank" rel="noreferrer">Open source ↗</a>{source.kind === 'public_updates' ? <GovernmentUpdates key={source.id} sourceId={source.id} onRefresh={topics => getPublicUpdates(topics).catch(() => {})} /> : <TelegramMessages key={source.id} sourceId={source.id} />}<button className="reset-button" disabled={busy} onClick={() => removeSource(source.id)}>Remove source</button></div>}
 
       </div>
-      <UpdatesPanel key={`${mapId}:${sources.map(source => source.id).sort().join(',')}`} sources={sources} refreshKey={reload}
+      <UpdatesPanel key={`${mapId}:${sources.map(source => source.id).sort().join(',')}`} sources={sources} since={since} refreshKey={reload}
         onRefresh={() => setReload(value => value + 1)} onShowLocation={point => setFocusRequest({ point })} />
       </div>
     </section>

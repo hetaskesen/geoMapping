@@ -12,7 +12,7 @@ const SECTION_NOTES = {
   processing: 'Imported messages awaiting location processing.',
 };
 
-export default function UpdatesPanel({ sources, refreshKey, onRefresh, onShowLocation }) {
+export default function UpdatesPanel({ sources, since, refreshKey, onRefresh, onShowLocation }) {
   const [section, setSection] = useState('all');
   const [sourceId, setSourceId] = useState('all');
   const [pages, setPages] = useState(1);
@@ -31,7 +31,7 @@ export default function UpdatesPanel({ sources, refreshKey, onRefresh, onShowLoc
           for (let offset = 0; offset < pages * PAGE_SIZE; offset += PAGE_SIZE) {
             const { data, error } = await supabase.from('messages')
               .select('id,source_id,text,published_at,url,media_type,events(id,message_id,title,latitude,longitude,location_assessment),location_jobs(status,error)')
-              .in('source_id', scope.split(',')).order('published_at', { ascending: false })
+              .in('source_id', scope.split(',')).gte('published_at', since || '1970-01-01T00:00:00.000Z').order('published_at', { ascending: false })
               .order('id', { ascending: false }).range(offset, offset + PAGE_SIZE - 1);
             if (error) throw error;
             if (!active) return;
@@ -50,7 +50,7 @@ export default function UpdatesPanel({ sources, refreshKey, onRefresh, onShowLoc
     load();
     const timer = setInterval(() => { if (!document.hidden) load(); }, 15000);
     return () => { active = false; clearInterval(timer); };
-  }, [scope, pages, refreshKey]);
+  }, [scope, pages, refreshKey, since]);
 
   const sourceNames = new Map(sources.map(source => [source.id, source.title]));
   const sourcePosts = result.posts.filter(post => sourceId === 'all' || post.source_id === sourceId);
