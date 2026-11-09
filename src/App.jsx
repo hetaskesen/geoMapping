@@ -341,7 +341,14 @@ function Workspace({ notify, plan, requestedMapId, userId }) {
   const [showRegionAlerts, setShowRegionAlerts] = useState(false);
   const [drawingRegion, setDrawingRegion] = useState(false);
   const [selectedRegion, setSelectedRegion] = useState(null);
-  const cancelRegionSelection = useCallback(() => setDrawingRegion(false), []);
+  const cancelRegionSelection = useCallback(() => {
+    setDrawingRegion(false);
+    setSelectedRegion(null);
+  }, []);
+  const closeRegionAlerts = useCallback(() => {
+    setShowRegionAlerts(false);
+    setSelectedRegion(null);
+  }, []);
   const handleRegionSelection = useCallback(bounds => {
     setSelectedRegion({ mapId: requestedMapId, bounds });
     setDrawingRegion(false);
@@ -566,7 +573,7 @@ function Workspace({ notify, plan, requestedMapId, userId }) {
         onRefresh={() => setReload(value => value + 1)} onShowLocation={point => setFocusRequest({ point })} />
       </div>
     </section>
-    {showRegionAlerts && <RegionAlerts bounds={selectedRegion?.mapId === requestedMapId ? selectedRegion.bounds : null} onDraw={() => { setShowRegionAlerts(false); setDrawingRegion(true); }} state={regionAlerts} onView={region => setFocusRequest({ bounds: regionBounds(region) })} onClose={() => setShowRegionAlerts(false)} />}
+    {showRegionAlerts && <RegionAlerts bounds={selectedRegion?.mapId === requestedMapId ? selectedRegion.bounds : null} onDraw={() => { setSelectedRegion(null); setShowRegionAlerts(false); setDrawingRegion(true); }} state={regionAlerts} onView={region => setFocusRequest({ bounds: regionBounds(region) })} onClose={closeRegionAlerts} />}
     {showHelp && <div className="help-panel"><button className="place-close" aria-label="Close tutorial" onClick={() => setShowHelp(false)}><Icon name="close" /></button><span className="eyebrow">FROM SOURCES TO EVENTS</span><h2>Choose your sources.</h2><ol><li>Name the map for the region or issue you follow.</li><li>Choose Add public data for earthquakes, natural events or U.S. public notices.</li><li>You can also add Telegram channels you trust.</li><li>Connect Telegram in the sidebar, then add a channel and choose how many days of messages to import. You can review the imported posts in source details.</li><li>Premium users will be able to create share links. Visitors see the latest update at link creation; signing up for free unlocks later updates.</li></ol><p className="muted">Your map and sources are saved to your account. Imports use your connected Telegram account. The Telegram and location workers process imported reports. Use Refresh to load the latest event locations. Sharing is available on Premium plans. Reports will not be independently verified.</p><button className="button small" onClick={() => setShowHelp(false)}>Got it <Icon name="arrow" size={16} /></button></div>}
     {showSharing && canShare && <SharingDialog mapId={mapId} plan={plan} sources={sources} historyDays={historyDays} sourceHistoryDays={sourceHistoryDays} onClose={() => setShowSharing(false)} />}
     {showPublicData && <PublicDataDialog sources={sources} sourceLimit={sourceLimit} busy={busy} onAdd={addPublicData} onGovernment={() => { setShowPublicData(false); setShowPublicUpdates(true); }} onClose={() => setShowPublicData(false)} />}
