@@ -33,15 +33,17 @@ export default function Tutorial({ userId, request }) {
     setIndex(0);
     setRun(next);
   }, [userId]);
-  const record = useCallback((action, step, reason = null) => {
+  const record = useCallback(async (action, step, reason = null) => {
     const current = active.current;
     if (!current?.tracked) return;
     current.sequence += 1;
     // The RPC allowlists metadata; source content and credentials never enter analytics.
-    void supabase.rpc('record_tutorial_event', {
-      run_id: current.id, action, step_number: step + 1, sequence_number: current.sequence,
-      elapsed_ms: Math.max(0, Date.now() - current.started), exit_reason: reason,
-    }).catch(() => {});
+    try {
+      await supabase.rpc('record_tutorial_event', {
+        run_id: current.id, action, step_number: step + 1, sequence_number: current.sequence,
+        elapsed_ms: Math.max(0, Date.now() - current.started), exit_reason: reason,
+      });
+    } catch { /* Analytics failures must not interrupt tutorial navigation. */ }
   }, []);
   const close = useCallback((reason = 'close') => {
     if (!active.current) return;
