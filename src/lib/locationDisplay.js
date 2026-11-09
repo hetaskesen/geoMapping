@@ -1,3 +1,4 @@
+import { sourceCategory } from './sourceAppearance.js';
 export const DEFAULT_LOCATION_THRESHOLD = 80;
 
 export function validCoordinate(value) {
@@ -15,9 +16,9 @@ export function validArea(geometry) {
       && geometry.coordinates.length > 0 && geometry.coordinates.every(polygon);
 }
 
-export function eventMapPoint(event) {
+export function eventMapPoint(event, source = null) {
   return { coordinates: [event.longitude, event.latitude], label: event.title,
-    color: 'primary', assessment: event.location_assessment,
+    color: 'primary', sourceCategory: sourceCategory(source, event), assessment: event.location_assessment,
     eventId: event.id, messageId: event.message_id, sourceId: event.messages?.source_id,
     text: event.messages?.text,
     mediaType: event.messages?.media_type,

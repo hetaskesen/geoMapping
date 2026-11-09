@@ -1,3 +1,4 @@
+import { reportMarkerAppearance, sourceCategories } from './lib/sourceAppearance.js';
 import { useEffect, useRef, useState } from 'react';
 import mapboxgl from 'mapbox-gl';
 import 'mapbox-gl/dist/mapbox-gl.css';
@@ -232,11 +233,12 @@ export default function MapGraphic({ interactive = false, points = exampleReport
       .map(group => {
         const element = document.createElement('button');
         element.type = 'button';
-        const point = group.reports[0];
+        const appearance = reportMarkerAppearance(group.reports);
         element.className = `map-report-marker ${group.uncertain ? 'location-uncertain' : ''} ${group.reports.length > 1 ? 'location-count-marker' : ''}`;
-        element.style.backgroundColor = `var(--${point.color === 'accent' ? 'accent' : 'primary'})`;
+        element.style.background = appearance.background;
+        element.style.boxShadow = '0 0 0 5px #183e4918';
         element.textContent = String(group.reports.length);
-        element.setAttribute('aria-label', `${group.reports.length} messages at this map location. Open reports, newest first.`);
+        element.setAttribute('aria-label', `${group.reports.length} messages at this map location. ${appearance.categories.map(category => sourceCategories[category].label).join(", ")}. Open reports, newest first.`);
         const marker = new mapboxgl.Marker({ element })
           .setLngLat(group.coordinates)
           .setPopup(new mapboxgl.Popup({ offset: 18, maxWidth: '360px' }).setDOMContent(locationPopup(group, setCorrectionReport)))
@@ -271,11 +273,11 @@ export default function MapGraphic({ interactive = false, points = exampleReport
       }
       if (!areas.length) return;
       map.addSource(sourceId, { type: 'geojson', data: { type: 'FeatureCollection',
-        features: areas.map(item => ({ type: 'Feature', properties: { description: item.description, eventId: String(item.point.eventId) }, geometry: item.area })) } });
+        features: areas.map(item => ({ type: 'Feature', properties: { description: item.description, eventId: String(item.point.eventId), sourceColor: sourceCategories[item.point.sourceCategory || 'telegram'].color }, geometry: item.area })) } });
       map.addLayer({ id: fillId, type: 'fill', source: sourceId,
-        paint: { 'fill-color': '#9b6400', 'fill-opacity': 0.18 } });
+        paint: { 'fill-color': ['get', 'sourceColor'], 'fill-opacity': 0.18 } });
       map.addLayer({ id: lineId, type: 'line', source: sourceId,
-        paint: { 'line-color': '#9b6400', 'line-width': 2, 'line-dasharray': [3, 2] } });
+        paint: { 'line-color': ['get', 'sourceColor'], 'line-width': 2, 'line-dasharray': [3, 2] } });
       map.on('click', fillId, showArea);
     };
     if (map.isStyleLoaded()) addAreas();
@@ -320,14 +322,18 @@ export default function MapGraphic({ interactive = false, points = exampleReport
     {correctionReport && <LocationCorrection report={correctionReport} shareToken={shareToken} onClose={() => setCorrectionReport(null)} />}
 
     {message && <div className="map-load-message" role="status">{message}</div>}
-    {interactive && <details className="location-map-key">
-      <summary>About map locations</summary>
+    {interactive && <div className="location-map-key">
+      <strong>Source colors</strong>
+      <div className="source-map-legend" aria-label="Source colors">{Object.entries(sourceCategories).map(([key, category]) => <span key={key}><i className="source-color-dot" style={{ background: category.color }} aria-hidden="true" />{category.label}</span>)}</div>
+      <p>Color identifies the source. Split-color markers contain reports from multiple source types.</p>
+      <details><summary>About map locations</summary>
       <div className="region-layer-controls"><label><input type="checkbox" checked={showKurdistan} onChange={event => setShowKurdistan(event.target.checked)} /> Kurdistan outline</label><button type="button" onClick={() => instance.current?.fitBounds([[37.8, 33.3], [48.8, 41.3]], { padding: 50, duration: 500 })}>View region</button></div>
       <p>Dashed outline: approximate Kurdish-inhabited region, based on a <a href="https://commons.wikimedia.org/wiki/File:Kurdish-inhabited_area_by_CIA_(1992)_box_inset_removed.jpg" target="_blank" rel="noreferrer">1992 reference map</a>.</p>
       <p>● Publisher location / supported site · ◌ Approximate or uncertain location · ▧ Reported area</p>
       <p>Numbers count reports at the same map position. Open a marker to read them and view location details.</p>
       <p>A marker shows where a report was placed, not a verified event. Reports without a usable location stay in Daily updates.</p>
       <p>Place data: <a href="https://www.geonames.org/" target="_blank" rel="noreferrer">GeoNames · CC BY 4.0</a></p>
-    </details>}
+      </details>
+    </div>}
   </div>;
 }

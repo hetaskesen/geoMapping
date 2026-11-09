@@ -1811,8 +1811,7 @@ td {
 .mapboxgl-popup-content { color: var(--text); font-family: inherit; }
 .mapboxgl-popup-content { white-space: pre-line; }
 .map-report-marker.location-uncertain {
-  background-color: var(--surface) !important;
-  border: 3px dashed #9b6400;
+  border: 3px dashed var(--surface);
   box-shadow: 0 0 0 6px #9b640020;
 }
 .location-map-key {
@@ -1888,7 +1887,7 @@ td {
 .updates-more { display: block; margin: 18px auto; }
 .updates-panel > .form-error { margin: 8px 20px; }
 .map-report-marker { display: grid; place-items: center; width: 29px; height: 29px; padding: 0; color: var(--surface); font-size: 11px; font-weight: 700; }
-.map-report-marker.location-uncertain { color: #845700; }
+.map-report-marker.location-uncertain { color: var(--surface); }
 .map-report-marker.location-count-marker { width: 35px; height: 35px; }
 .location-report-popup { white-space: normal; min-width: 220px; max-width: 320px; }
 .location-report-popup > h3 { margin: 0 15px 8px 0; font-size: 14px; line-height: 1.5; }
@@ -2122,3 +2121,11 @@ td {
 .region-drawing-toolbar button { justify-self: start; cursor: pointer; }
 .watch-region-form { display: grid; gap: 14px; }
 .watch-region-form > button { justify-self: start; }
+
+/* Source colors match report markers and area geometry. */
+.source-color-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; flex: 0 0 9px; }
+.source-map-legend { display: grid; gap: 8px; margin: 12px 0; }
+.source-map-legend > span { display: flex; align-items: center; gap: 8px; font-size: 11px; }
+.source-item { gap: 8px; }
+
+.map-toolbar > .button:last-child { margin-left: auto; }
