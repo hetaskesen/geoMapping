@@ -26,7 +26,7 @@ export default function FeatureSlideshow({ manual = false, onDone, onSkip }) {
       if (!visit.ended) sendSlideEvent(visit, 'exited', visit.step, 'page_exit');
     };
   }, [manual]);
-  useEffect(() => { heading.current?.focus(); }, [index]);
+  useEffect(() => { heading.current?.focus({ preventScroll: true }); }, [index]);
   const change = next => {
     void record(next > index ? 'next' : 'back', index);
     session.current.step = next;
@@ -41,19 +41,19 @@ export default function FeatureSlideshow({ manual = false, onDone, onSkip }) {
   const step = tutorialSteps[index];
   return <main className="feature-guide" aria-label="Geo Mapper feature slideshow">
     <div className="feature-guide-top"><span className="eyebrow">GET TO KNOW GEO MAPPER</span><button className="feature-guide-skip" onClick={() => finish(true)}>{manual ? 'Close guide' : 'Skip introduction'} <span aria-hidden="true">×</span></button></div>
+    <nav className="feature-guide-controls" aria-label="Slide navigation">
+      <progress value={index + 1} max={tutorialSteps.length} aria-label="Slideshow progress" />
+      <div><button className="button outline small" disabled={index === 0} onClick={() => change(index - 1)}>Back</button><span aria-live="polite"><strong>Slide {index + 1} of {tutorialSteps.length}</strong><small>{tutorialSteps.length - index - 1 ? `${tutorialSteps.length - index - 1} slides remaining` : 'Final slide'}</small></span><button className="button small" onClick={() => index === tutorialSteps.length - 1 ? finish(false) : change(index + 1)}>{index === tutorialSteps.length - 1 ? manual ? 'Back to my workspace' : 'Create my first map' : 'Next'} <span aria-hidden="true">→</span></button></div>
+    </nav>
     <div className="feature-guide-layout">
       <section className="feature-guide-copy" aria-live="polite">
-        <span className="feature-guide-count">{index + 1} / {tutorialSteps.length}</span>
         <h1 ref={heading} tabIndex={-1}>{step.title}</h1>
         <p>{step.body}</p>
         <ul>{step.tips.map(tip => <li key={tip}>{tip}</li>)}</ul>
       </section>
       <DemoSnapshot feature={step.id} />
     </div>
-    <footer className="feature-guide-controls">
-      <progress value={index + 1} max={tutorialSteps.length} aria-label="Slideshow progress" />
-      <div><button className="button outline small" disabled={index === 0} onClick={() => change(index - 1)}>Back</button><span>Slide {index + 1} of {tutorialSteps.length}</span><button className="button small" onClick={() => index === tutorialSteps.length - 1 ? finish(false) : change(index + 1)}>{index === tutorialSteps.length - 1 ? manual ? 'Back to my workspace' : 'Create my first map' : 'Next'} <span aria-hidden="true">→</span></button></div>
-    </footer>
+
   </main>;
 }
 
