@@ -1,10 +1,16 @@
+.tutorial-overlay {
+  position: fixed; inset: 0; margin: 0; padding: 0; border: 0;
+  width: 100%; height: 100dvh; max-width: none; max-height: none;
+  background: transparent; overflow: hidden; color: inherit;
+}
+.tutorial-overlay::backdrop { background: transparent; }
 .tutorial-dialog {
   position: fixed; inset: 0 24px 0 auto; margin: auto 0; width: min(460px, calc(100vw - 32px));
-  max-height: calc(100dvh - 32px); overflow-y: auto; box-sizing: border-box; padding: 26px;
+  height: fit-content; max-height: calc(100dvh - 32px); overflow-y: auto; box-sizing: border-box; padding: 26px;
   color: var(--text, #23383b); background: var(--surface, white); border: 1px solid var(--border, #dce2dc);
-  border-radius: 18px; box-shadow: 0 24px 90px #102d3940;
+  border-radius: 14px; box-shadow: 0 16px 56px #102d3933; z-index: 1;
 }
-.tutorial-dialog::backdrop { background: #142c3c99; }
+.tutorial-dialog[data-placement="left"] { inset: 0 auto 0 24px; }
 .tutorial-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .tutorial-heading button { border: 0; background: transparent; color: inherit; font-size: 27px; cursor: pointer; padding: 0 5px; }
 .tutorial-progress-label { margin: 15px 0 6px; font-size: 12px; color: var(--primary); font-weight: 700; }
@@ -18,7 +24,12 @@
 .tutorial-tips li + li { margin-top: 6px; }
 .tutorial-footer, .tutorial-footer > div { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .tutorial-exit { background: transparent; border: 0; color: var(--text); text-decoration: underline; font-size: 12px; cursor: pointer; padding: 8px 0; }
-.tutorial-spotlight { position: fixed; pointer-events: none; border: 3px solid #b9ead7; border-radius: 10px; box-shadow: 0 0 0 4px #ffffff33; z-index: -1; box-sizing: border-box; }
+.tutorial-spotlight {
+  position: fixed; pointer-events: none; border-radius: 8px; z-index: 0;
+  box-shadow: 0 0 0 100vmax rgb(15 31 40 / 55%);
+  outline: 1px solid rgb(255 255 255 / 65%);
+}
+.tutorial-shade { position: fixed; inset: 0; background: rgb(15 31 40 / 55%); pointer-events: none; }
 .tutorial-preview { padding: 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--background, #f5f5f1); }
 .tutorial-example-label { display: block; font-size: 9px; letter-spacing: .07em; line-height: 1.5; margin-bottom: 12px; color: var(--primary); }
 .tutorial-mini-map { position: relative; height: 125px; border-radius: 7px; overflow: hidden; background: repeating-linear-gradient(30deg, transparent 0 35px, #fff9 36px 39px), repeating-linear-gradient(110deg, #dce8de 0 45px, #c9dad8 46px 48px); }
@@ -34,7 +45,6 @@
 .tutorial-demo-control { display: flex; flex-direction: column; gap: 8px; font-size: 12px; }
 .tutorial-demo-control input, .tutorial-demo-control select { width: 100%; box-sizing: border-box; padding: 10px; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; color: inherit; }
 @media (max-width: 620px) {
-  .tutorial-dialog { inset: 0; margin: auto; padding: 21px; }
-  .tutorial-spotlight { display: none; }
+  .tutorial-dialog, .tutorial-dialog[data-placement="left"] { inset: 0; margin: auto; padding: 21px; }
   .header-tutorial { font-size: 12px; }
 }

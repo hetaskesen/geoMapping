@@ -99,16 +99,26 @@ function TutorialDialog({ step, index, onBack, onNext, onClose }) {
     const measure = () => {
       const target = step.target && document.querySelector(step.target);
       const box = target?.getBoundingClientRect();
-      setRect(box && box.width && box.height && box.bottom > 0 && box.top < innerHeight
-        ? { top: Math.max(8, box.top - 5), left: Math.max(8, box.left - 5), width: Math.min(box.width + 10, innerWidth - Math.max(8, box.left - 5) - 8), height: Math.min(box.height + 10, innerHeight - Math.max(8, box.top - 5) - 8) } : null);
+      const top = box && Math.max(6, box.top - 6);
+      const left = box && Math.max(6, box.left - 6);
+      const right = box && Math.min(innerWidth - 6, box.right + 6);
+      const bottom = box && Math.min(innerHeight - 6, box.bottom + 6);
+      setRect(box && right > left && bottom > top
+        ? { top, left, width: right - left, height: bottom - top } : null);
     };
     measure();
     window.addEventListener('resize', measure);
     window.addEventListener('scroll', measure, true);
-    return () => { window.removeEventListener('resize', measure); window.removeEventListener('scroll', measure, true); };
+    const target = step.target && document.querySelector(step.target);
+    const observer = new ResizeObserver(measure);
+    if (target) observer.observe(target);
+    return () => { observer.disconnect(); window.removeEventListener('resize', measure); window.removeEventListener('scroll', measure, true); };
   }, [step]);
-  return <dialog ref={dialog} className="tutorial-dialog" aria-labelledby="tutorial-title" aria-describedby="tutorial-body" onCancel={event => { event.preventDefault(); onClose('escape'); }}>
-    {rect && <div className="tutorial-spotlight" style={rect} aria-hidden="true" />}
+  return <dialog ref={dialog} className="tutorial-overlay" aria-labelledby="tutorial-title" aria-describedby="tutorial-body" onCancel={event => { event.preventDefault(); onClose('escape'); }}>
+    {/* The native backdrop stays transparent. Only the space OUTSIDE this
+        cutout is shaded, leaving the original target at its natural brightness. */}
+    <div className={rect ? 'tutorial-spotlight' : 'tutorial-shade'} style={rect || undefined} aria-hidden="true" />
+    <div className="tutorial-dialog" data-placement={rect && rect.left > innerWidth / 2 ? 'left' : 'right'}>
     <div className="tutorial-heading"><span className="eyebrow">GEO MAPPER · QUICK TOUR</span><button aria-label="Exit tutorial" onClick={() => onClose('close')}>×</button></div>
     <div className="tutorial-progress-label" aria-live="polite">Step {index + 1} / {tutorialSteps.length}</div>
     <progress value={index + 1} max={tutorialSteps.length} aria-label="Tutorial progress" />
@@ -117,6 +127,7 @@ function TutorialDialog({ step, index, onBack, onNext, onClose }) {
     <TutorialPreview key={step.id} type={step.preview} />
     <ul className="tutorial-tips">{step.tips.map(tip => <li key={tip}>{tip}</li>)}</ul>
     <div className="tutorial-footer"><button className="tutorial-exit" onClick={() => onClose('skip')}>Exit tutorial</button><div><button className="button outline small" onClick={onBack} disabled={!index}>Back</button><button className="button small" onClick={onNext}>{index === tutorialSteps.length - 1 ? 'Finish' : 'Next'} <span aria-hidden="true">→</span></button></div></div>
+    </div>
   </dialog>;
 }
 
