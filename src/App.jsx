@@ -339,8 +339,14 @@ function Workspace({ notify, plan, requestedMapId, userId }) {
   const viewedMap = useRef(null);
   const regionAlerts = useRegionAlerts(requestedMapId);
   const [showRegionAlerts, setShowRegionAlerts] = useState(false);
-  const [mapViewport, setMapViewport] = useState(null);
-  const handleViewport = useCallback(bounds => setMapViewport({ mapId: requestedMapId, bounds }), [requestedMapId]);
+  const [drawingRegion, setDrawingRegion] = useState(false);
+  const [selectedRegion, setSelectedRegion] = useState(null);
+  const cancelRegionSelection = useCallback(() => setDrawingRegion(false), []);
+  const handleRegionSelection = useCallback(bounds => {
+    setSelectedRegion({ mapId: requestedMapId, bounds });
+    setDrawingRegion(false);
+    setShowRegionAlerts(true);
+  }, [requestedMapId]);
   const [telegramConnected, setTelegramConnected] = useState(false);
   const [name, setName] = useState('');
   const [maps, setMaps] = useState([]);
@@ -551,7 +557,7 @@ function Workspace({ notify, plan, requestedMapId, userId }) {
     </aside>
     <section className="map-workspace" aria-label="Map workspace">
       <div className="map-toolbar"><div className="map-breadcrumb"><a href="#workspace">My maps</a> <span>/</span><strong>{name || 'Untitled map'}</strong></div><button className="region-alert-trigger" onClick={() => setShowRegionAlerts(true)}>Regions &amp; alerts{regionAlerts.unread > 0 && <span>{regionAlerts.unread}</span>}</button><button className="tutorial-button" onClick={() => setShowHelp(!showHelp)}>ⓘ Tutorial</button><button className="button outline small" disabled={!canShare} title={canShare ? 'Share your map' : 'Sharing requires Individual or Business Premium'} onClick={() => { if (canShare) setShowSharing(true); }}>{canShare ? 'Share map' : 'Sharing · Premium only'}</button></div>
-      <div className="workspace-content"><div className="map-canvas"><MapGraphic key={mapId} interactive points={points} focusRequest={focusRequest} watchedRegions={regionAlerts.regions} onBoundsChange={handleViewport} /><div className="map-status">{counts.messages} messages on map · {counts.positions} locations <button onClick={() => setReload(value => value + 1)}>Refresh</button></div>
+      <div className="workspace-content"><div className="map-canvas"><MapGraphic key={mapId} interactive points={points} focusRequest={focusRequest} watchedRegions={regionAlerts.regions} selectingRegion={drawingRegion} selectedBounds={selectedRegion?.mapId === requestedMapId ? selectedRegion.bounds : null} onRegionSelect={handleRegionSelection} onCancelSelection={cancelRegionSelection} /><div className="map-status">{counts.messages} messages on map · {counts.positions} locations <button onClick={() => setReload(value => value + 1)}>Refresh</button></div>
         {!events.length && <div className="event-empty map-empty-summary"><Icon name="map" size={30} /><h2>{sources.length ? 'Your sources are saved.' : 'Start with sources you trust.'}</h2><p>{sources.length ? 'No event locations yet. Select a source to check import and location processing progress.' : 'Choose public update topics, or connect Telegram in the sidebar and add a channel.'}</p>{!sources.length && <button className="button small" disabled={busy} onClick={() => setShowPublicData(true)}>Add public data <Icon name="plus" size={16} /></button>}</div>}
         {source && <div className={`place-card ${source.kind !== 'telegram' ? 'government-source-card' : ''}`}><button className="place-close" aria-label="Close source details" onClick={() => setSelectedId(null)}><Icon name="close" size={16} /></button><span className="eyebrow">SELECTED SOURCE</span><h3>{source.title}</h3><a className="source-url" href={source.url} target="_blank" rel="noreferrer">Open source ↗</a>{source.kind === 'public_updates' ? <GovernmentUpdates key={source.id} sourceId={source.id} onRefresh={topics => getPublicUpdates(topics).catch(() => {})} /> : source.kind === 'public_data' ? <PublicDataDetails key={source.id} source={source} /> : <TelegramMessages key={source.id} sourceId={source.id} />}<button className="reset-button" disabled={busy} onClick={() => removeSource(source.id)}>Remove source</button></div>}
 
@@ -560,7 +566,7 @@ function Workspace({ notify, plan, requestedMapId, userId }) {
         onRefresh={() => setReload(value => value + 1)} onShowLocation={point => setFocusRequest({ point })} />
       </div>
     </section>
-    {showRegionAlerts && <RegionAlerts bounds={mapViewport?.mapId === requestedMapId ? mapViewport.bounds : null} state={regionAlerts} onView={region => setFocusRequest({ bounds: regionBounds(region) })} onClose={() => setShowRegionAlerts(false)} />}
+    {showRegionAlerts && <RegionAlerts bounds={selectedRegion?.mapId === requestedMapId ? selectedRegion.bounds : null} onDraw={() => { setShowRegionAlerts(false); setDrawingRegion(true); }} state={regionAlerts} onView={region => setFocusRequest({ bounds: regionBounds(region) })} onClose={() => setShowRegionAlerts(false)} />}
     {showHelp && <div className="help-panel"><button className="place-close" aria-label="Close tutorial" onClick={() => setShowHelp(false)}><Icon name="close" /></button><span className="eyebrow">FROM SOURCES TO EVENTS</span><h2>Choose your sources.</h2><ol><li>Name the map for the region or issue you follow.</li><li>Choose Add public data for earthquakes, natural events or U.S. public notices.</li><li>You can also add Telegram channels you trust.</li><li>Connect Telegram in the sidebar, then add a channel and choose how many days of messages to import. You can review the imported posts in source details.</li><li>Premium users will be able to create share links. Visitors see the latest update at link creation; signing up for free unlocks later updates.</li></ol><p className="muted">Your map and sources are saved to your account. Imports use your connected Telegram account. The Telegram and location workers process imported reports. Use Refresh to load the latest event locations. Sharing is available on Premium plans. Reports will not be independently verified.</p><button className="button small" onClick={() => setShowHelp(false)}>Got it <Icon name="arrow" size={16} /></button></div>}
     {showSharing && canShare && <SharingDialog mapId={mapId} plan={plan} sources={sources} historyDays={historyDays} sourceHistoryDays={sourceHistoryDays} onClose={() => setShowSharing(false)} />}
     {showPublicData && <PublicDataDialog sources={sources} sourceLimit={sourceLimit} busy={busy} onAdd={addPublicData} onGovernment={() => { setShowPublicData(false); setShowPublicUpdates(true); }} onClose={() => setShowPublicData(false)} />}

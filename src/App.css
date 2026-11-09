@@ -2116,3 +2116,9 @@ td {
 .testing-access-note { margin: 18px 0 22px; padding: 14px 16px; border-left: 3px solid var(--primary); background: var(--background); border-radius: 4px; }
 .testing-access-note strong { display: block; color: var(--primary); font-size: 14px; }
 .testing-access-note p { margin-top: 7px; color: var(--muted); font-size: 13px; line-height: 1.6; }
+
+.region-drawing-toolbar { position: absolute; top: 16px; left: 50%; transform: translateX(-50%); z-index: 5; width: min(420px, calc(100% - 32px)); padding: 16px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); box-shadow: 0 4px 20px #0002; display: grid; gap: 8px; }
+.region-drawing-toolbar span { font-size: 13px; line-height: 1.5; }
+.region-drawing-toolbar button { justify-self: start; cursor: pointer; }
+.watch-region-form { display: grid; gap: 14px; }
+.watch-region-form > button { justify-self: start; }

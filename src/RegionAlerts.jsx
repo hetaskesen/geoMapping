@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 
-export default function RegionAlerts({ bounds, state, onView, onClose }) {
+export default function RegionAlerts({ bounds, state, onView, onClose, onDraw }) {
   const dialog = useRef(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -26,8 +26,10 @@ export default function RegionAlerts({ bounds, state, onView, onClose }) {
       const form = event.currentTarget;
       const name = new FormData(form).get('name').trim();
       if (!name || !bounds) return;
-      void act(async () => { await state.save(name, bounds); form.reset(); });
-    }}><h3>Watch the current map area</h3><p className="muted">Pan and zoom the map to frame your region, then open this panel and save it. The saved area is a rectangle, shown as an outline.</p>
+      void act(async () => { await state.save(name, bounds); form.reset(); onClose(); });
+    }}><h3>Choose your area</h3><p className="muted">Draw a rectangular boundary directly on the map. Only updates inside or overlapping that boundary trigger alerts.</p>
+      <button type="button" className="button outline small" disabled={busy} onClick={onDraw}>{bounds ? 'Redraw area' : 'Draw an area on the map'}</button>
+      {bounds && <p className="muted">Selected boundary: {bounds.south.toFixed(2)}° to {bounds.north.toFixed(2)}° latitude, {bounds.west.toFixed(2)}° to {bounds.east.toFixed(2)}° longitude. The blue area on the map shows your selection.</p>}
       <label>Area name<input name="name" required maxLength={80} placeholder="For example, Erbil and surroundings" /></label>
       <button className="button small" disabled={busy || !bounds || Boolean(state.error)}>{busy ? 'Saving…' : 'Watch this area'}</button>
     </form>

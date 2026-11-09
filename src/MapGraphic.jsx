@@ -88,7 +88,7 @@ function locationPopup(group, onCorrection) {
   return root;
 }
 
-export default function MapGraphic({ interactive = false, points = exampleReports, focusRequest = null, watchedRegions = NO_REGIONS, onBoundsChange = null, shareToken = null }) {
+export default function MapGraphic({ interactive = false, points = exampleReports, focusRequest = null, watchedRegions = NO_REGIONS, onBoundsChange = null, shareToken = null, selectingRegion = false, selectedBounds = null, onRegionSelect = null, onCancelSelection = null }) {
   const container = useRef(null);
   const instance = useRef(null);
   const fitted = useRef('');
@@ -97,6 +97,7 @@ export default function MapGraphic({ interactive = false, points = exampleReport
   const [correctionReport, setCorrectionReport] = useState(null);
   const [showKurdistan, setShowKurdistan] = useState(true);
   const threshold = DEFAULT_LOCATION_THRESHOLD;
+  const [selectionStarted, setSelectionStarted] = useState(false);
 
   useEffect(() => {
     if (!token || !token.startsWith('pk.')) return;
@@ -149,12 +150,63 @@ export default function MapGraphic({ interactive = false, points = exampleReport
   useEffect(() => {
     const map = instance.current;
     if (!map || !interactive) return;
+    let corner = null;
+    const update = bounds => {
+      const data = regionsGeoJSON(bounds ? [{ ...bounds, enabled: true }] : []);
+      map.getSource('region-selection')?.setData(data);
+    };
+    const load = () => {
+      if (!map.getSource('region-selection')) {
+        map.addSource('region-selection', { type: 'geojson', data: regionsGeoJSON([]) });
+        map.addLayer({ id: 'region-selection-fill', type: 'fill', source: 'region-selection', paint: { 'fill-color': '#245a9d', 'fill-opacity': 0.16 } });
+        map.addLayer({ id: 'region-selection-line', type: 'line', source: 'region-selection', paint: { 'line-color': '#245a9d', 'line-width': 3 } });
+      }
+      update(selectedBounds);
+    };
+    const boundsAt = point => {
+      const longitude = point.lng + 360 * Math.round((corner.lng - point.lng) / 360);
+      const wrap = value => ((value + 180) % 360 + 360) % 360 - 180;
+      return { west: wrap(Math.min(corner.lng, longitude)), east: wrap(Math.max(corner.lng, longitude)), south: Math.min(corner.lat, point.lat), north: Math.max(corner.lat, point.lat) };
+    };
+    const click = event => {
+      if (!corner) { corner = event.lngLat.wrap(); setSelectionStarted(true); return; }
+      const bounds = boundsAt(event.lngLat);
+      if (bounds.west === bounds.east || bounds.south === bounds.north) return;
+      update(bounds);
+      setSelectionStarted(false);
+      onRegionSelect?.(bounds);
+    };
+    const move = event => { if (corner) update(boundsAt(event.lngLat)); };
+    const escape = event => { if (event.key === 'Escape') { setSelectionStarted(false); onCancelSelection?.(); } };
+    if (map.isStyleLoaded()) load(); else map.on('load', load);
+    if (selectingRegion) {
+      map.getCanvas().style.cursor = 'crosshair';
+      map.doubleClickZoom.disable();
+      map.on('click', click);
+      map.on('mousemove', move);
+      document.addEventListener('keydown', escape);
+    }
+    return () => {
+      map.off('load', load);
+      map.off('click', click);
+      map.off('mousemove', move);
+      document.removeEventListener('keydown', escape);
+      if (selectingRegion) { map.getCanvas().style.cursor = ''; map.doubleClickZoom.enable(); }
+    };
+  }, [interactive, selectingRegion, selectedBounds, onRegionSelect, onCancelSelection]);
+
+  useEffect(() => {
+    const map = instance.current;
+    if (!map || !interactive) return;
     const update = () => {
       const data = regionsGeoJSON(watchedRegions);
       const source = map.getSource('watched-regions');
       if (source) source.setData(data);
       else {
         map.addSource('watched-regions', { type: 'geojson', data });
+        map.addLayer({ id: 'watched-region-fill', type: 'fill', source: 'watched-regions', paint: {
+          'fill-color': '#245a9d', 'fill-opacity': ['case', ['get', 'enabled'], 0.1, 0.03],
+        } });
         map.addLayer({ id: 'watched-region-lines', type: 'line', source: 'watched-regions', paint: {
           'line-color': '#245a9d', 'line-width': 2, 'line-opacity': ['case', ['get', 'enabled'], 0.9, 0.3],
         } });
@@ -260,6 +312,11 @@ export default function MapGraphic({ interactive = false, points = exampleReport
     : !token.startsWith('pk.') ? 'Mapbox requires a public access token beginning with pk.' : error;
   return <div className="map-art mapbox-map" aria-label={interactive ? 'Interactive geographic map' : 'Geographic map with example reports'}>
     <div ref={container} className="mapbox-container" />
+    {selectingRegion && <div className="region-drawing-toolbar" role="status">
+      <strong>{selectionStarted ? 'Choose the opposite corner' : 'Choose the first corner of your area'}</strong>
+      <span>Click two corners to draw a rectangular boundary. Pan or zoom to adjust your view.</span>
+      <button type="button" onClick={() => { setSelectionStarted(false); onCancelSelection?.(); }}>Cancel</button>
+    </div>}
     {correctionReport && <LocationCorrection report={correctionReport} shareToken={shareToken} onClose={() => setCorrectionReport(null)} />}
 
     {message && <div className="map-load-message" role="status">{message}</div>}
