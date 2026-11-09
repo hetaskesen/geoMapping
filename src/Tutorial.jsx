@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { supabase } from './lib/supabase.js';
 import { tutorialSteps, tutorialStorageKey } from './lib/tutorial.js';
 import './Tutorial.css';
@@ -87,12 +87,25 @@ export default function Tutorial({ userId, request }) {
 function TutorialDialog({ step, index, onBack, onNext, onClose }) {
   const dialog = useRef(null);
   const heading = useRef(null);
+  const spotlightMask = useId();
   const [rect, setRect] = useState(null);
   useEffect(() => {
     const element = dialog.current;
     const previous = document.activeElement;
+    const root = document.documentElement;
+    const body = document.body;
+    const rootOverflow = root.style.overflow;
+    const bodyOverflow = body.style.overflow;
+    // A modal dialog makes the page inert, but doesn't lock document scrolling.
+    root.style.overflow = 'hidden';
+    body.style.overflow = 'hidden';
     element.showModal();
-    return () => { element.close(); if (previous?.isConnected) previous.focus(); };
+    return () => {
+      element.close();
+      root.style.overflow = rootOverflow;
+      body.style.overflow = bodyOverflow;
+      if (previous?.isConnected) previous.focus({ preventScroll: true });
+    };
   }, []);
   useLayoutEffect(() => {
     heading.current.focus();
@@ -117,7 +130,14 @@ function TutorialDialog({ step, index, onBack, onNext, onClose }) {
   return <dialog ref={dialog} className="tutorial-overlay" aria-labelledby="tutorial-title" aria-describedby="tutorial-body" onCancel={event => { event.preventDefault(); onClose('escape'); }}>
     {/* The native backdrop stays transparent. Only the space OUTSIDE this
         cutout is shaded, leaving the original target at its natural brightness. */}
-    <div className={rect ? 'tutorial-spotlight' : 'tutorial-shade'} style={rect || undefined} aria-hidden="true" />
+    <svg className="tutorial-shade" aria-hidden="true" focusable="false">
+      <defs><mask id={spotlightMask} maskUnits="userSpaceOnUse" x="0" y="0" width="100%" height="100%">
+        <rect width="100%" height="100%" fill="white" />
+        {rect && <rect x={rect.left} y={rect.top} width={rect.width} height={rect.height} rx="8" fill="black" />}
+      </mask></defs>
+      <rect width="100%" height="100%" fill="rgb(15 31 40 / 55%)" mask={`url(#${spotlightMask})`} />
+    </svg>
+    {rect && <div className="tutorial-spotlight" style={rect} aria-hidden="true" />}
     <div className="tutorial-dialog" data-placement={rect && rect.left > innerWidth / 2 ? 'left' : 'right'}>
     <div className="tutorial-heading"><span className="eyebrow">GEO MAPPER · QUICK TOUR</span><button aria-label="Exit tutorial" onClick={() => onClose('close')}>×</button></div>
     <div className="tutorial-progress-label" aria-live="polite">Step {index + 1} / {tutorialSteps.length}</div>
