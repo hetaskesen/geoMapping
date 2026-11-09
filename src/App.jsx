@@ -1,3 +1,4 @@
+import Tutorial from './Tutorial.jsx';
 import TelegramConnection from './TelegramConnection.jsx';
 import TelegramMessages from './TelegramMessages.jsx';
 import GovernmentUpdates, { PublicUpdatesDialog } from './GovernmentUpdates.jsx';
@@ -85,6 +86,7 @@ function App() {
   }));
   const { user, loading: authLoading, error: accountError, setUser } = useAccount();
   const [notice, setNotice] = useState('');
+  const [tutorialRequest, setTutorialRequest] = useState(0);
   const [feedbackPage, setFeedbackPage] = useState(null);
   useEffect(() => {
     const change = () => {
@@ -129,7 +131,7 @@ function App() {
   return <div className={`app ${workspace ? 'workspace-app' : ''} ${accountPage ? 'account-app' : ''}`} style={Object.fromEntries(Object.entries(theme).map(([key, value]) => [`--${key}`, value]))}>
     <header className="site-header">{workspace ? <a className="workspace-brand" href="#home" aria-label="Geo Mapper home" title="Geo Mapper home"><Icon name="layers" size={19} /><span>Geo Mapper</span></a> : <a className="brand" href="#home"><span className="brand-icon"><Icon name="layers" size={25} /></span>Geo Mapper<span className="brand-dot">.</span></a>}
       <nav aria-label="Main navigation">{navigation.map(([id, label]) => <a key={id} className={page === id || (id === 'workspace' && workspace) ? 'active' : ''} href={`#${id}`}>{label}</a>)}</nav>
-      <div className="header-actions"><button className="feedback-trigger" onClick={() => setFeedbackPage(shareToken ? 'shared_map' : requestedMapId ? 'map' : page.split('/')[0].slice(0, 40) || 'home')}>Give feedback</button>{user ? <><a className={`text-link ${accountPage ? '' : 'workspace-link'}`} href={accountPage ? "#plans" : "#workspace"}>{accountPage ? currentPlan : "My workspace"}</a><details className="account"><summary>{user.name.split(' ')[0]} <Icon name="chevron" size={14} /></summary><div className="dropdown"><a href="#home">Overview</a><a href="#settings">Settings</a><a href="#plans">Manage plan</a><button onClick={logout}>Log out</button></div></details></> : <><a className="text-link" href="#login">Log in</a><a className="button small" href="#signup">Get started <Icon name="arrow" size={15} /></a></>}</div>
+      <div className="header-actions">{user && <button className="tutorial-button header-tutorial" onClick={() => setTutorialRequest(value => value + 1)}>ⓘ Tutorial</button>}<button className="feedback-trigger" onClick={() => setFeedbackPage(shareToken ? 'shared_map' : requestedMapId ? 'map' : page.split('/')[0].slice(0, 40) || 'home')}>Give feedback</button>{user ? <><a className={`text-link ${accountPage ? '' : 'workspace-link'}`} href={accountPage ? "#plans" : "#workspace"}>{accountPage ? currentPlan : "My workspace"}</a><details className="account"><summary>{user.name.split(' ')[0]} <Icon name="chevron" size={14} /></summary><div className="dropdown"><a href="#home">Overview</a><a href="#settings">Settings</a><a href="#plans">Manage plan</a><button onClick={logout}>Log out</button></div></details></> : <><a className="text-link" href="#login">Log in</a><a className="button small" href="#signup">Get started <Icon name="arrow" size={15} /></a></>}</div>
     </header>
     {accountError && <p className="section-wrap" role="alert">{accountError}</p>}
     {authLoading && <p className="section-wrap" role="status">Loading your account…</p>}
@@ -140,7 +142,7 @@ function App() {
     {page === 'why-us' && <main className="section-wrap page-content"><div className="page-heading"><div className="eyebrow">CHOSEN BY YOU. MAPPED FOR YOUR COMMUNITY.</div><h1>The sources you trust.<br />One shared <em>view.</em></h1><p className="lead">For communities and diaspora groups following conflicts, disasters, and local issues that receive little wider coverage. The goal is less time reading separate feeds and locating each report by hand.</p></div><Comparison /><div className="center-cta"><h2>Keep your community in the picture.</h2><a className="button" href="#signup">Set up your sources <Icon name="arrow" size={18} /></a></div></main>}
     {page === 'pricing' && <Pricing user={user} onPlanChange={async () => setUser(await readProfile(user.id))} />}
     {['signup', 'login'].includes(page) && <Auth key={page} signup={page === 'signup'} />}
-    {workspace && !authLoading && (user ? <Workspace key={user.id} userId={user.id} requestedMapId={requestedMapId} notify={setNotice} plan={currentPlan} /> : <div className="gate section-wrap"><Icon name="map" size={42} /><h1>Your sources start here.</h1><p>Log in to save your map and sources.</p><a className="button" href="#login">Log in to continue <Icon name="arrow" size={18} /></a></div>)}
+    {workspace && !authLoading && (user ? <Workspace key={user.id} userId={user.id} requestedMapId={requestedMapId} notify={setNotice} plan={currentPlan} onTutorial={() => setTutorialRequest(value => value + 1)} /> : <div className="gate section-wrap"><Icon name="map" size={42} /><h1>Your sources start here.</h1><p>Log in to save your map and sources.</p><a className="button" href="#login">Log in to continue <Icon name="arrow" size={18} /></a></div>)}
     {shareToken && !authLoading && <SharedMap key={shareToken} token={shareToken} user={user} />}
     {page === 'colors' && <Colors theme={theme} setTheme={setTheme} notify={setNotice} />}
     {['settings', 'plans'].includes(page) && !authLoading && (user ? page === 'plans' ? <Pricing user={user} onPlanChange={async () => setUser(await readProfile(user.id))} /> : <main className="section-wrap page-content"><div className="page-heading"><span className="eyebrow">YOUR ACCOUNT</span><h1>Your <em>settings.</em></h1><p className="lead">Make yourself at home. Manage your profile and plan.</p></div><div className="account-settings"><form className="settings-card" onSubmit={e => {
@@ -150,6 +152,7 @@ function App() {
     }}><h2>Profile</h2><label>Display name<input name="name" defaultValue={user.name} required maxLength={60} /></label><button className="button">Save profile</button><p className="muted">Your profile is saved to your account.</p></form><section className="account-plan"><span className="eyebrow">YOUR PLAN</span><h2>{currentPlan}</h2><p>{currentPlan === 'Free' ? 'One map, up to three sources and 14 days of history. Follow shared maps for free.' : 'Unlimited maps and sources, extended history and share links for your maps.'}</p><a className="button" href="#plans">{currentPlan === 'Free' ? 'Explore Premium' : 'Manage plan'} <Icon name="arrow" size={18} /></a></section></div></main> : <main className="gate section-wrap"><h1>Your account awaits.</h1><p>Log in to manage your profile and plan.</p><a className="button" href="#login">Log in</a></main>)}
     {!shareToken && !workspace && !['home', 'why-us', 'pricing', 'signup', 'login', 'workspace', 'colors', 'settings', 'plans'].includes(page) && <main className="gate"><h1>Page not found.</h1><a href="#home" className="button">Back to overview</a></main>}
     {!workspace && !accountPage && <footer className="section-wrap"><a className="brand" href="#home"><Icon name="layers" size={20} />Geo Mapper.</a><span>Your trusted sources. A shared view of events.</span></footer>}
+    {user && <Tutorial key={user.id} userId={user.id} request={tutorialRequest} />}
     {feedbackPage && <Feedback page={feedbackPage} onClose={() => setFeedbackPage(null)} />}
     {notice && <div className="toast" role="status">{notice}<button aria-label="Dismiss notification" onClick={() => setNotice('')}><Icon name="close" size={16} /></button></div>}
   </div>;
@@ -333,7 +336,7 @@ function HistorySelect({ value, onChange, label, free }) {
     {[1, 3, 7, 14, ...(free ? [] : [30, 0])].map(days => <option key={days} value={days}>{days ? `${days} ${days === 1 ? 'day' : 'days'}` : 'All history'}</option>)}
   </select>;
 }
-function Workspace({ notify, plan, requestedMapId, userId }) {
+function Workspace({ notify, plan, requestedMapId, userId, onTutorial }) {
   const canShare = canShareMap(plan);
   const sourceLimit = plan === 'Free' ? 3 : Infinity;
   const viewedMap = useRef(null);
@@ -369,7 +372,6 @@ function Workspace({ notify, plan, requestedMapId, userId }) {
   const [showPublicUpdates, setShowPublicUpdates] = useState(false);
   const [showPublicData, setShowPublicData] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
-  const [showHelp, setShowHelp] = useState(false);
   const [showSharing, setShowSharing] = useState(false);
   const [sourceError, setSourceError] = useState('');
   const [focusRequest, setFocusRequest] = useState(null);
@@ -563,7 +565,7 @@ function Workspace({ notify, plan, requestedMapId, userId }) {
       </div>
     </aside>
     <section className="map-workspace" aria-label="Map workspace">
-      <div className="map-toolbar"><div className="map-breadcrumb"><a href="#workspace">My maps</a> <span>/</span><strong>{name || 'Untitled map'}</strong></div><button className="region-alert-trigger" onClick={() => setShowRegionAlerts(true)}>Regions &amp; alerts{regionAlerts.unread > 0 && <span>{regionAlerts.unread}</span>}</button><button className="tutorial-button" onClick={() => setShowHelp(!showHelp)}>ⓘ Tutorial</button><button className="button outline small" disabled={!canShare} title={canShare ? 'Share your map' : 'Sharing requires Individual or Business Premium'} onClick={() => { if (canShare) setShowSharing(true); }}>{canShare ? 'Share map' : 'Sharing · Premium only'}</button></div>
+      <div className="map-toolbar"><div className="map-breadcrumb"><a href="#workspace">My maps</a> <span>/</span><strong>{name || 'Untitled map'}</strong></div><button className="region-alert-trigger" onClick={() => setShowRegionAlerts(true)}>Regions &amp; alerts{regionAlerts.unread > 0 && <span>{regionAlerts.unread}</span>}</button><button className="tutorial-button" onClick={onTutorial}>ⓘ Tutorial</button><button className="button outline small" disabled={!canShare} title={canShare ? 'Share your map' : 'Sharing requires Individual or Business Premium'} onClick={() => { if (canShare) setShowSharing(true); }}>{canShare ? 'Share map' : 'Sharing · Premium only'}</button></div>
       <div className="workspace-content"><div className="map-canvas"><MapGraphic key={mapId} interactive points={points} focusRequest={focusRequest} watchedRegions={regionAlerts.regions} selectingRegion={drawingRegion} selectedBounds={selectedRegion?.mapId === requestedMapId ? selectedRegion.bounds : null} onRegionSelect={handleRegionSelection} onCancelSelection={cancelRegionSelection} /><div className="map-status">{counts.messages} messages on map · {counts.positions} locations <button onClick={() => setReload(value => value + 1)}>Refresh</button></div>
         {!events.length && <div className="event-empty map-empty-summary"><Icon name="map" size={30} /><h2>{sources.length ? 'Your sources are saved.' : 'Start with sources you trust.'}</h2><p>{sources.length ? 'No event locations yet. Select a source to check import and location processing progress.' : 'Choose public update topics, or connect Telegram in the sidebar and add a channel.'}</p>{!sources.length && <button className="button small" disabled={busy} onClick={() => setShowPublicData(true)}>Add public data <Icon name="plus" size={16} /></button>}</div>}
         {source && <div className={`place-card ${source.kind !== 'telegram' ? 'government-source-card' : ''}`}><button className="place-close" aria-label="Close source details" onClick={() => setSelectedId(null)}><Icon name="close" size={16} /></button><span className="eyebrow">SELECTED SOURCE</span><h3>{source.title}</h3><a className="source-url" href={source.url} target="_blank" rel="noreferrer">Open source ↗</a>{source.kind === 'public_updates' ? <GovernmentUpdates key={source.id} sourceId={source.id} onRefresh={topics => getPublicUpdates(topics).catch(() => {})} /> : source.kind === 'public_data' ? <PublicDataDetails key={source.id} source={source} /> : <TelegramMessages key={source.id} sourceId={source.id} />}<button className="reset-button" disabled={busy} onClick={() => removeSource(source.id)}>Remove source</button></div>}
@@ -574,7 +576,6 @@ function Workspace({ notify, plan, requestedMapId, userId }) {
       </div>
     </section>
     {showRegionAlerts && <RegionAlerts bounds={selectedRegion?.mapId === requestedMapId ? selectedRegion.bounds : null} onDraw={() => { setSelectedRegion(null); setShowRegionAlerts(false); setDrawingRegion(true); }} state={regionAlerts} onView={region => setFocusRequest({ bounds: regionBounds(region) })} onClose={closeRegionAlerts} />}
-    {showHelp && <div className="help-panel"><button className="place-close" aria-label="Close tutorial" onClick={() => setShowHelp(false)}><Icon name="close" /></button><span className="eyebrow">FROM SOURCES TO EVENTS</span><h2>Choose your sources.</h2><ol><li>Name the map for the region or issue you follow.</li><li>Choose Add public data for earthquakes, natural events or U.S. public notices.</li><li>You can also add Telegram channels you trust.</li><li>Connect Telegram in the sidebar, then add a channel and choose how many days of messages to import. You can review the imported posts in source details.</li><li>Premium users will be able to create share links. Visitors see the latest update at link creation; signing up for free unlocks later updates.</li></ol><p className="muted">Your map and sources are saved to your account. Imports use your connected Telegram account. The Telegram and location workers process imported reports. Use Refresh to load the latest event locations. Sharing is available on Premium plans. Reports will not be independently verified.</p><button className="button small" onClick={() => setShowHelp(false)}>Got it <Icon name="arrow" size={16} /></button></div>}
     {showSharing && canShare && <SharingDialog mapId={mapId} plan={plan} sources={sources} historyDays={historyDays} sourceHistoryDays={sourceHistoryDays} onClose={() => setShowSharing(false)} />}
     {showPublicData && <PublicDataDialog sources={sources} sourceLimit={sourceLimit} busy={busy} onAdd={addPublicData} onGovernment={() => { setShowPublicData(false); setShowPublicUpdates(true); }} onClose={() => setShowPublicData(false)} />}
     {showPublicUpdates && <PublicUpdatesDialog key={mapId} sourceId={sources.find(item => item.kind === 'public_updates')?.id} onSubmit={getPublicUpdates} onClose={() => setShowPublicUpdates(false)} busy={busy} />}
