@@ -18,6 +18,13 @@ export function useAccount() {
           return;
         }
         try {
+          let testingError = '';
+          if (['SIGNED_IN', 'INITIAL_SESSION'].includes(event)) {
+            try {
+              const { error } = await supabase.rpc('grant_testing_access');
+              if (error) testingError = 'You’re signed in, but free testing Premium could not be activated. Please try the testing button on the Plans page.';
+            } catch { testingError = 'You’re signed in, but free testing Premium could not be activated. Please try the testing button on the Plans page.'; }
+          }
           let user = await readProfile(session.user.id);
           if (user.name === 'New user' && session.user.user_metadata?.name) {
             const { error } = await supabase.from('profiles').update({ name: session.user.user_metadata.name }).eq('id', user.id);
@@ -25,7 +32,7 @@ export function useAccount() {
             user = await readProfile(user.id);
           }
           if (active && current === revision) {
-            setAccount({ user, loading: false, error: '' });
+            setAccount({ user, loading: false, error: testingError });
             if (['SIGNED_IN', 'INITIAL_SESSION'].includes(event) && session.user.last_sign_in_at) {
               void recordUserEvent('signed_in', `signed_in:${session.user.last_sign_in_at}`);
             }

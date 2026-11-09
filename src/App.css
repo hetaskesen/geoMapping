@@ -2112,3 +2112,7 @@ td {
 .location-correction-trigger { display: inline-block; padding: 4px 0; border: 0; background: transparent; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; font: inherit; font-size: 12px; cursor: pointer; }
 .location-report-popup .location-correction-trigger { display: block; margin-top: 10px; }
 .update-location-actions { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+
+.testing-access-note { margin: 18px 0 22px; padding: 14px 16px; border-left: 3px solid var(--primary); background: var(--background); border-radius: 4px; }
+.testing-access-note strong { display: block; color: var(--primary); font-size: 14px; }
+.testing-access-note p { margin-top: 7px; color: var(--muted); font-size: 13px; line-height: 1.6; }

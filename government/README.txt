@@ -246,3 +246,23 @@ select share_id,
 from public.user_events
 where event_name in ('share_created','share_opened') and share_id is not null
 group by share_id;
+
+Automatic complimentary testing access
+-------------------------------------
+Apply 20261108130000_automatic_testing_premium.sql before deploying this sign-in
+flow. On SIGNED_IN and INITIAL_SESSION the app calls grant_testing_access before
+loading the profile. Existing Free users who have not previously received a
+complimentary grant become Individual Premium. The timestamp records testing
+access separately from any future paid billing. Repeated sessions are idempotent;
+Business plans and explicit later downgrades are preserved. The manual testing
+button still permits a user to opt back in while enrollment is enabled.
+
+Sign-in and signup pages explain that Premium is complimentary during testing,
+requires no card, and never causes an automatic charge. If activation fails,
+sign-in still works and a message directs the user to the manual Plans button.
+
+To stop new automatic/manual complimentary enrollment from Supabase Table Editor,
+set public.testing_settings.premium_enabled=false on its single row. Existing
+Premium testers retain their access; this setting does not charge or downgrade
+anyone. Update testing-period UI copy when the enrollment program ends. Website
+users cannot edit this operator setting or choose arbitrary plan values.
