@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { recordUserEvent } from './lib/userEvents.js';
+import { shareFilterDescription } from './lib/shareFilters.js';
 import MapGraphic from './MapGraphic.jsx';
 import { eventMapPoint } from './lib/locationDisplay.js';
 import { setupError, supabase } from './lib/supabase.js';
@@ -7,6 +8,7 @@ import { setupError, supabase } from './lib/supabase.js';
 export default function SharedMap({ token, user }) {
   const [data, setData] = useState(null);
   const viewedUser = useRef(null);
+  const visitId = useRef(crypto.randomUUID());
   useEffect(() => {
     if (!user) { viewedUser.current = null; return; }
     if (!data || viewedUser.current === user.id) return;
@@ -18,7 +20,7 @@ export default function SharedMap({ token, user }) {
   useEffect(() => {
     let active = true;
     if (!supabase) return;
-    supabase.rpc('read_map_share', { share_token: token }).then(({ data, error }) => {
+    supabase.rpc('read_map_share', { share_token: token, visit_id: visitId.current }).then(({ data, error }) => {
       if (!active) return;
       if (error) { setError(error.message); return; }
       setError(''); setData(data);
@@ -29,5 +31,6 @@ export default function SharedMap({ token, user }) {
   if (error || setupError) return <main className="gate section-wrap"><p role="alert">{error || setupError}</p><button className="button" onClick={() => setRevision(value => value + 1)}>Retry</button></main>;
   if (!data) return <main className="gate section-wrap" role="status">Loading shared map…</main>;
   const points = data.events.map(eventMapPoint);
-  return <main className="section-wrap page-content"><div className="page-heading"><span className="eyebrow">SHARED MAP</span><h1>{data.name}</h1><p>{data.snapshot ? `Snapshot shared ${new Date(data.shared_at).toLocaleString()}` : 'Current events from this shared map'} · {data.events.length} events</p>{data.snapshot ? <p><a href="#login" onClick={rememberMap}>Log in</a> or <a href="#signup" onClick={rememberMap}>create a free account</a> to see later updates.</p> : <button className="button small" onClick={() => setRevision(value => value + 1)}>Refresh events</button>}</div><div className="shared-map-canvas"><MapGraphic interactive points={points} shareToken={token} /></div>{!data.events.length && <p>No events have been uploaded for this view yet.</p>}<p className="muted">These are source reports. Geo Mapper does not independently verify them.</p></main>;
+  const filterDescription = shareFilterDescription(data.filter_days);
+  return <main className="section-wrap page-content"><div className="page-heading"><span className="eyebrow">SHARED MAP</span><h1>{data.name}</h1><p>{data.snapshot ? `Snapshot shared ${new Date(data.shared_at).toLocaleString()}` : 'Current events from this shared map'} · {data.events.length} mapped locations</p>{filterDescription && <p>{filterDescription} · Event or observation dates; publication date when unknown.</p>}{data.snapshot ? <p><a href="#login" onClick={rememberMap}>Log in</a> or <a href="#signup" onClick={rememberMap}>create a free account</a> to see later updates within the shared date ranges.</p> : <button className="button small" onClick={() => setRevision(value => value + 1)}>Refresh events</button>}</div><div className="shared-map-canvas"><MapGraphic interactive points={points} shareToken={token} /></div>{!data.events.length && <p>No events have been uploaded for this view yet.</p>}<p className="muted">These are source reports. Geo Mapper does not independently verify them.</p></main>;
 }

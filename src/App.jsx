@@ -3,6 +3,7 @@ import TelegramMessages from './TelegramMessages.jsx';
 import GovernmentUpdates, { PublicUpdatesDialog } from './GovernmentUpdates.jsx';
 import UpdatesPanel from './UpdatesPanel.jsx';
 import Feedback from './Feedback.jsx';
+import { buildShareFilters, shareFilterDescription } from './lib/shareFilters.js';
 import { eventDate } from './lib/eventDates.js';
 import RegionAlerts from './RegionAlerts.jsx';
 import { useRegionAlerts } from './lib/useRegionAlerts.js';
@@ -216,7 +217,7 @@ function DowngradeDialog({ onClose, onDone }) {
     <div className="button-row"><button className="button" disabled={busy} onClick={downgrade}>{busy ? 'Updating…' : 'Switch to Free'}</button><button className="button outline" disabled={busy} onClick={onClose}>Keep my plan</button></div>
   </dialog>;
 }
-function SharingDialog({ onClose, mapId, plan }) {
+function SharingDialog({ onClose, mapId, plan, sources, historyDays, sourceHistoryDays }) {
   const [busy, setBusy] = useState(false);
   const [url, setUrl] = useState('');
   const [error, setError] = useState('');
@@ -226,7 +227,7 @@ function SharingDialog({ onClose, mapId, plan }) {
     if (!allowed || busy) return;
     setBusy(true); setError('');
     try {
-      const { data, error } = await supabase.rpc('create_map_share', { target_map: mapId });
+      const { data, error } = await supabase.rpc('create_map_share', { target_map: mapId, source_filters: buildShareFilters(sources, historyDays, sourceHistoryDays, plan === 'Free') });
       if (error) throw error;
       setUrl(`${window.location.origin}${window.location.pathname}#share/${data}`);
     } catch (error) { setError(error.message); }
@@ -245,7 +246,8 @@ function SharingDialog({ onClose, mapId, plan }) {
   return <dialog className="modal source-dialog sharing-dialog" ref={dialog} onCancel={onClose} aria-labelledby="sharing-title">
     <button className="place-close" aria-label="Close sharing details" onClick={onClose}><Icon name="close" /></button>
     <span className="eyebrow">PREMIUM SHARING</span><h2 id="sharing-title">Share your map</h2>
-    <p>Create a link anyone can open. Visitors see a snapshot from when you create the link. Signed-in viewers can refresh to see later updates.</p>
+    <p>Create a link anyone can open. Visitors see a snapshot using your current date filters. Signed-in viewers can refresh for newer updates within those same ranges.</p>
+    <p><strong>{shareFilterDescription(buildShareFilters(sources, historyDays, sourceHistoryDays, plan === 'Free').map(filter => filter.days))}</strong> · Event or observation dates, with publication dates used when unknown.</p>
     <p className="muted">The link includes the map name, mapped report titles, locations and original source links. Share it only with people you want to give access.</p>
     {error && <p role="alert">{error}</p>}
     {allowed ? url ? <><label>Share link<input value={url} readOnly onFocus={event => event.target.select()} /></label><button className="button small" onClick={copyLink}>{copied ? 'Copied' : 'Copy link'}</button></> : <button className="button small" disabled={busy} onClick={createLink}>{busy ? 'Creating…' : 'Create share link'}</button> : <p>Sharing requires Individual or Business Premium.</p>}
@@ -560,7 +562,7 @@ function Workspace({ notify, plan, requestedMapId, userId }) {
     </section>
     {showRegionAlerts && <RegionAlerts bounds={mapViewport?.mapId === requestedMapId ? mapViewport.bounds : null} state={regionAlerts} onView={region => setFocusRequest({ bounds: regionBounds(region) })} onClose={() => setShowRegionAlerts(false)} />}
     {showHelp && <div className="help-panel"><button className="place-close" aria-label="Close tutorial" onClick={() => setShowHelp(false)}><Icon name="close" /></button><span className="eyebrow">FROM SOURCES TO EVENTS</span><h2>Choose your sources.</h2><ol><li>Name the map for the region or issue you follow.</li><li>Choose Add public data for earthquakes, natural events or U.S. public notices.</li><li>You can also add Telegram channels you trust.</li><li>Connect Telegram in the sidebar, then add a channel and choose how many days of messages to import. You can review the imported posts in source details.</li><li>Premium users will be able to create share links. Visitors see the latest update at link creation; signing up for free unlocks later updates.</li></ol><p className="muted">Your map and sources are saved to your account. Imports use your connected Telegram account. The Telegram and location workers process imported reports. Use Refresh to load the latest event locations. Sharing is available on Premium plans. Reports will not be independently verified.</p><button className="button small" onClick={() => setShowHelp(false)}>Got it <Icon name="arrow" size={16} /></button></div>}
-    {showSharing && canShare && <SharingDialog mapId={mapId} plan={plan} onClose={() => setShowSharing(false)} />}
+    {showSharing && canShare && <SharingDialog mapId={mapId} plan={plan} sources={sources} historyDays={historyDays} sourceHistoryDays={sourceHistoryDays} onClose={() => setShowSharing(false)} />}
     {showPublicData && <PublicDataDialog sources={sources} sourceLimit={sourceLimit} busy={busy} onAdd={addPublicData} onGovernment={() => { setShowPublicData(false); setShowPublicUpdates(true); }} onClose={() => setShowPublicData(false)} />}
     {showPublicUpdates && <PublicUpdatesDialog key={mapId} sourceId={sources.find(item => item.kind === 'public_updates')?.id} onSubmit={getPublicUpdates} onClose={() => setShowPublicUpdates(false)} busy={busy} />}
     {adding && <SourceDialog onClose={() => setAdding(false)} onSubmit={addSource} error={sourceError} busy={busy} />}

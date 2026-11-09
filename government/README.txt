@@ -200,3 +200,49 @@ in frozen snapshots remain reportable with their original location context.
 Application users cannot read other submissions or change their review status.
 Retrying the same form does not create a duplicate. Context remains available
 for review if live event/message/map records are later deleted.
+
+Filtered share links
+--------------------
+Apply 20261108110000_filtered_map_sharing.sql before deploying the updated sharing
+UI. New links capture source IDs and each source's day range from the current
+workspace filters. Snapshots contain only mapped points/areas within those ranges,
+using occurred_at when known and published_at otherwise, and excluding future
+events. Signed-in refreshes retain those saved source IDs and rolling day ranges;
+new sources added to the owner's map do not silently enter an existing link.
+The shared page displays the saved date range. Location corrections through a
+share link follow the same visibility rules. Existing legacy links retain their
+original snapshot/behavior because their creation-time filters were never stored;
+create a new link to use the current filters. Older clients creating a link
+without explicit filters default to 14 days, rather than exposing all history.
+
+Share activity analytics
+------------------------
+Apply 20261108120000_share_activity.sql before deploying the updated shared page.
+public.user_events now records:
+- share_created: one server-triggered event for each successfully created link,
+  attributed to the map owner, with map_id and an internal share_id.
+- share_opened: a successful shared-page load, including anonymous visitors
+  (user_id is NULL). Signed-in actors are assigned server-side. Properties mark
+  authenticated status and is_owner so owner previews can be excluded.
+
+The updated page supplies a random visit ID to read_map_share. Retries, in-app
+Refresh events, and auth-state changes in the same mounted page reuse it and do
+not add another share_opened event. Opening the link again, a new tab, or a browser
+reload counts as a new visit. These are page visits, not unique-person counts or
+raw mouse clicks before the page loads. Existing map_viewed events remain a
+separate signed-in activity metric; do not sum them with share_opened for traffic.
+
+Analytics store an internal share ID rather than the bearer token. They collect
+no IP addresses, full URLs, browser fingerprints or source content. Application
+users cannot read the analytics table. Existing links get IDs and can track new
+visits after deployment; historical creations/visits are not backfilled. Analytics
+failure does not block loading the shared map.
+
+Example administrator query for per-link activity:
+select share_id,
+  count(*) filter(where event_name='share_created') as links_created,
+  count(*) filter(where event_name='share_opened' and properties->>'is_owner'='false') as visitor_opens,
+  count(*) filter(where event_name='share_opened' and user_id is null) as anonymous_opens
+from public.user_events
+where event_name in ('share_created','share_opened') and share_id is not null
+group by share_id;
