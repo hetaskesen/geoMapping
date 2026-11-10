@@ -1817,9 +1817,10 @@ td {
 .location-map-key {
   position: absolute;
   top: 12px;
-  left: 12px;
+  right: 56px;
   z-index: 1;
-  width: min(310px, calc(100% - 72px));
+  width: fit-content;
+  max-width: calc(100% - 72px);
   max-height: calc(100% - 80px);
   overflow: auto;
   padding: 12px;
@@ -1830,6 +1831,10 @@ td {
   font-size: 12px;
   line-height: 1.5;
 }
+.location-map-key[open] { width: min(310px, calc(100% - 72px)); }
+.location-map-key > summary { min-height: 24px; align-content: center; }
+.location-map-key > summary:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
+.location-map-key-content { margin-top: 12px; }
 .location-map-key summary { cursor: pointer; font-weight: 600; }
 .location-map-key label, .location-map-key input, .location-map-key li span { display: block; }
 .location-map-key input { width: 100%; }

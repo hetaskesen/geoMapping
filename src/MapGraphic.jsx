@@ -348,7 +348,9 @@ export default function MapGraphic({ interactive = false, points = exampleReport
     {correctionReport && <LocationCorrection report={correctionReport} shareToken={shareToken} onClose={() => setCorrectionReport(null)} />}
 
     {message && <div className="map-load-message" role="status">{message}</div>}
-    {interactive && <div className="location-map-key">
+    {interactive && <details className="location-map-key">
+      <summary>Map key</summary>
+      <div className="location-map-key-content">
       <strong>Source colors</strong>
       <div className="source-map-legend" aria-label="Source colors">{Object.entries(sourceCategories).map(([key, category]) => <span key={key}><i className="source-color-dot" style={{ background: category.color }} aria-hidden="true" />{category.label}</span>)}</div>
       <p>Color identifies the source. Split-color markers contain reports from multiple source types.</p>
@@ -360,6 +362,7 @@ export default function MapGraphic({ interactive = false, points = exampleReport
       <p>A marker shows where a report was placed, not a verified event. Reports without a usable location stay in Daily updates.</p>
       <p>Place data: <a href="https://www.geonames.org/" target="_blank" rel="noreferrer">GeoNames · CC BY 4.0</a></p>
       </details>
-    </div>}
+      </div>
+    </details>}
   </div>;
 }
