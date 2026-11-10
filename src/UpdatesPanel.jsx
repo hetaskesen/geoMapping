@@ -26,10 +26,13 @@ export default function UpdatesPanel({ sources, historyFilter, historyWindows, r
     const load = async () => {
       if (pending) return;
       pending = true;
-      setResult(previous => ({ ...previous, loading: true, error: '' }));
       try {
         const next = await loadUpdates(supabase, { sourceIds: scope ? scope.split(',') : [], sourceId, historyFilter, historyWindows, section, pages, active: () => active });
-        if (active && next) setResult({ ...next, loading: false, error: '', updatedAt: new Date() });
+        if (active && next) setResult(previous => ({
+          ...next,
+          posts: JSON.stringify(previous.posts) === JSON.stringify(next.posts) ? previous.posts : next.posts,
+          loading: false, error: '', updatedAt: new Date(),
+        }));
       } catch (error) {
         if (active) setResult(previous => ({ ...previous, loading: false, error: error.message }));
       } finally {
@@ -56,7 +59,7 @@ export default function UpdatesPanel({ sources, historyFilter, historyWindows, r
         <span>{result.counts[key] ?? '…'}</span></button>)}</div>
     <p className="updates-caption">Newest first · Event or observation date; publication date when unknown</p>
     <p className="updates-caption">{SECTION_NOTES[section]}</p>
-    <p className="updates-caption" role="status">{result.loading ? 'Checking for saved updates…' : result.updatedAt ? `Checked ${result.updatedAt.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })} · Refreshes every 15 seconds` : ''}</p>
+    <p className="updates-caption">{result.updatedAt ? `Last checked ${result.updatedAt.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}` : 'Waiting for first check…'}</p>
     {result.error && <p className="form-error" role="alert">Updates could not refresh: {result.error}</p>}
     {!result.loading && !result.error && result.counts.all > 0 && <p className="updates-caption" role="status">
       {result.counts.processing > 0 ? `${result.counts.processing} updates waiting for or undergoing location processing. This panel checks automatically. If updates remain queued, location processing may be unavailable.`
