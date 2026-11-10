@@ -58,9 +58,20 @@ export default function UpdatesPanel({ sources, historyFilter, historyWindows, r
     <p className="updates-caption">{SECTION_NOTES[section]}</p>
     <p className="updates-caption" role="status">{result.loading ? 'Checking for saved updates…' : result.updatedAt ? `Checked ${result.updatedAt.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })} · Refreshes every 15 seconds` : ''}</p>
     {result.error && <p className="form-error" role="alert">Updates could not refresh: {result.error}</p>}
+    {!result.loading && !result.error && result.counts.all > 0 && <p className="updates-caption" role="status">
+      {result.counts.processing > 0 ? `${result.counts.processing} updates waiting for or undergoing location processing. This panel checks automatically. If updates remain queued, location processing may be unavailable.`
+        : 'Location processing has finished for the updates in this date range.'}
+      {result.counts.review > 0 && ' Open Needs review to inspect unresolved locations or processing issues.'}
+      {result.counts.mapped === 0 && ' No map locations are available in this date range.'}
+    </p>}
     <div className="updates-scroll" tabIndex={0} aria-label="Messages by sent date" aria-busy={result.loading}>
       {result.loading && !result.posts.length && <p role="status">Loading updates…</p>}
-      {!result.loading && !result.posts.length && <p className="updates-empty">{sources.length ? 'No updates match this source, section and date range.' : 'Add a source to see its updates here.'}</p>}
+      {!result.loading && !result.error && !result.posts.length && <div className="updates-empty">
+        <p>{!sources.length ? 'Add a source to see its updates here.'
+          : result.counts.all > 0 ? 'No updates match this section. Try All updates or choose another source.'
+            : 'No imported updates are available for this source and date range. Select a source in the sidebar to check collection progress, or widen its history range.'}</p>
+        {sources.length > 0 && (section !== 'all' || sourceId !== 'all') && <button className="button outline small" onClick={() => { setPages(1); setSection('all'); setSourceId('all'); }}>Show all sources and updates</button>}
+      </div>}
       {days.map(day => <section className="updates-day" key={day.key} aria-label={day.label}>
         <h3>{day.label}<span>{day.posts.length} messages</span></h3>
         {day.posts.map(post => {
@@ -76,6 +87,7 @@ export default function UpdatesPanel({ sources, historyFilter, historyWindows, r
             <p className="update-text">{post.media_type === 'public_update' ? (post.text?.split(/\n/)[0] || 'Public notice') : (post.text || 'Media post without a text caption.')}</p>
             {(post.events || []).length > 0 && !(post.events || []).some(event => event.occurred_at) && <p className="update-note">Event date unknown · using publication date.</p>}
             {bucket === 'general' && <p className="update-note">No mapped event location is recorded for this message.</p>}
+            {bucket === 'processing' && <p className="update-note">{job?.status === 'running' ? 'Finding event locations now.' : 'Waiting for location processing.'} This panel updates automatically.</p>}
             {job?.status === 'failed' && <p className="update-note">Location processing needs attention. {job.error}</p>}
             {bucket === 'review' && job?.status !== 'failed' && <p className="update-note">Some location, assertion or timing details need review.</p>}
             <div className="update-actions">
