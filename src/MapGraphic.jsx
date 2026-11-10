@@ -1,3 +1,4 @@
+import { clusterMapLocations } from './lib/markerClusters.js';
 import { reportMarkerAppearance, sourceCategories } from './lib/sourceAppearance.js';
 import { useEffect, useRef, useState } from 'react';
 import mapboxgl from 'mapbox-gl';
@@ -229,26 +230,51 @@ export default function MapGraphic({ interactive = false, points = exampleReport
     const map = instance.current;
     if (!map) return;
     const resolved = points.map(point => ({ point, ...locationDisplay(point, threshold) }));
-    const markers = groupMapReports(points, threshold)
-      .map(group => {
+    const groups = groupMapReports(points, threshold);
+    let markers = [];
+    const rememberPopup = () => {
+      const opened = markers.find(({ marker }) => marker.getPopup()?.isOpen());
+      openedReport.current = opened ? { key: opened.key,
+        scrollTop: opened.marker.getPopup().getElement().querySelector('.location-popup-scroll').scrollTop } : null;
+    };
+    const renderMarkers = () => {
+      if (markers.length) rememberPopup();
+      markers.forEach(({ marker }) => marker.remove());
+      const visibleGroups = interactive && map.getZoom() < 16
+        ? clusterMapLocations(groups, coordinates => map.project(coordinates)) : groups;
+      markers = visibleGroups.map(group => {
         const element = document.createElement('button');
         element.type = 'button';
         const appearance = reportMarkerAppearance(group.reports);
-        element.className = `map-report-marker ${group.uncertain ? 'location-uncertain' : ''} ${group.reports.length > 1 ? 'location-count-marker' : ''}`;
+        element.className = `map-report-marker ${group.uncertain ? 'location-uncertain' : ''} ${group.reports.length > 1 ? 'location-count-marker' : ''} ${group.locations ? 'map-cluster-marker' : ''}`;
         element.style.background = appearance.background;
         element.style.boxShadow = '0 0 0 5px #183e4918';
         element.textContent = String(group.reports.length);
         element.setAttribute('aria-label', `${group.reports.length} messages at this map location. ${appearance.categories.map(category => sourceCategories[category].label).join(", ")}. Open reports, newest first.`);
-        const marker = new mapboxgl.Marker({ element })
-          .setLngLat(group.coordinates)
-          .setPopup(new mapboxgl.Popup({ offset: 18, maxWidth: '360px' }).setDOMContent(locationPopup(group, setCorrectionReport)))
-          .addTo(map);
-        if (openedReport.current?.key === group.key) {
+        const marker = new mapboxgl.Marker({ element }).setLngLat(group.coordinates).addTo(map);
+        if (group.locations) {
+          element.setAttribute('aria-label', `${group.reports.length} reports across ${group.locations.length} nearby locations. Zoom in to expand.`);
+          element.title = 'Zoom in to expand nearby locations';
+          element.addEventListener('click', event => {
+            event.stopPropagation();
+            const coordinates = group.locations.map(location => location.coordinates);
+            const bounds = coordinates.reduce((bounds, [lng, lat]) => [
+              [Math.min(bounds[0][0], lng), Math.min(bounds[0][1], lat)],
+              [Math.max(bounds[1][0], lng), Math.max(bounds[1][1], lat)],
+            ], [[180, 90], [-180, -90]]);
+            map.fitBounds(bounds, { padding: 80, maxZoom: Math.min(map.getZoom() + 3, 16), duration: 450 });
+          });
+        } else marker.setPopup(new mapboxgl.Popup({ offset: 18, maxWidth: '360px' }).setDOMContent(locationPopup(group, setCorrectionReport)));
+        if (!group.locations && openedReport.current?.key === group.key) {
           marker.togglePopup();
           marker.getPopup().getElement().querySelector('.location-popup-scroll').scrollTop = openedReport.current.scrollTop;
         }
         return { key: group.key, marker };
       });
+    };
+    renderMarkers();
+    map.on('moveend', renderMarkers);
+    map.on('resize', renderMarkers);
     const areas = resolved.filter(item => item.mode === 'area');
     let disposed = false;
     const sourceId = 'report-location-areas';
@@ -285,11 +311,11 @@ export default function MapGraphic({ interactive = false, points = exampleReport
     return () => {
       disposed = true;
       areaPopup?.remove();
-      const opened = markers.find(({ marker }) => marker.getPopup().isOpen());
-      openedReport.current = opened ? { key: opened.key,
-        scrollTop: opened.marker.getPopup().getElement().querySelector('.location-popup-scroll').scrollTop } : null;
+      rememberPopup();
       markers.forEach(({ marker }) => marker.remove());
       if (instance.current !== map) return;
+      map.off('moveend', renderMarkers);
+      map.off('resize', renderMarkers);
       map.off('load', addAreas);
       map.off('click', fillId, showArea);
       if (map.getLayer(lineId)) map.removeLayer(lineId);
@@ -330,7 +356,7 @@ export default function MapGraphic({ interactive = false, points = exampleReport
       <div className="region-layer-controls"><label><input type="checkbox" checked={showKurdistan} onChange={event => setShowKurdistan(event.target.checked)} /> Kurdistan outline</label><button type="button" onClick={() => instance.current?.fitBounds([[37.8, 33.3], [48.8, 41.3]], { padding: 50, duration: 500 })}>View region</button></div>
       <p>Dashed outline: approximate Kurdish-inhabited region, based on a <a href="https://commons.wikimedia.org/wiki/File:Kurdish-inhabited_area_by_CIA_(1992)_box_inset_removed.jpg" target="_blank" rel="noreferrer">1992 reference map</a>.</p>
       <p>● Publisher location / supported site · ◌ Approximate or uncertain location · ▧ Reported area</p>
-      <p>Numbers count reports at the same map position. Open a marker to read them and view location details.</p>
+      <p>Numbered clusters combine reports at nearby locations. Zoom in or select a cluster to separate them. Reports at the same position stay grouped; open their marker to read them.</p>
       <p>A marker shows where a report was placed, not a verified event. Reports without a usable location stay in Daily updates.</p>
       <p>Place data: <a href="https://www.geonames.org/" target="_blank" rel="noreferrer">GeoNames · CC BY 4.0</a></p>
       </details>

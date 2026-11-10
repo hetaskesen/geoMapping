@@ -80,6 +80,22 @@ function Icon({
   };
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={paths[name] || paths.map} /></svg>;
 }
+function WorkspaceArtwork({ variant = 0 }) {
+  return <svg className={`workspace-artwork artwork-variant-${variant % 3}`} viewBox="0 0 600 280" fill="none" aria-hidden="true">
+    <path className="art-land" d="M-30 50 85 20 160 63 229 35 310 80 367 53 460 90 530 47 630 80V310H-30Z" />
+    <g className="art-contours" stroke="currentColor">
+      <path d="M-20 130C70 25 117 185 221 101S358 170 449 93 558 122 630 30" />
+      <path d="M-20 153C70 48 117 208 221 124S358 193 449 116 558 145 630 53" />
+      <path d="M-20 176C70 71 117 231 221 147S358 216 449 139 558 168 630 76" />
+      <path d="M-20 199C70 94 117 254 221 170S358 239 449 162 558 191 630 99" />
+      <path d="M-20 222C70 117 117 277 221 193S358 262 449 185 558 214 630 122" />
+      <path d="M-20 245C70 140 117 300 221 216S358 285 449 208 558 237 630 145" />
+    </g>
+    <path className="art-river" d="M350-20C420 65 235 80 298 145S450 178 395 300" />
+    <path className="art-route" d="m120 190 105-90 170 75 95-75" strokeDasharray="5 7" />
+    {[ [120, 190], [225, 100], [395, 175] ].map(([cx, cy]) => <g key={cx}><circle className="art-pin-halo" cx={cx} cy={cy} r="17" /><circle className="art-pin" cx={cx} cy={cy} r="5" /></g>)}
+  </svg>;
+}
 function App() {
   const [page, setPage] = useState(location.hash.slice(1) || 'home');
   const [theme, setTheme] = useState(() => ({
@@ -136,8 +152,8 @@ function App() {
   const navigation = accountPage ? [['workspace', 'My maps'], ['settings', 'Settings'], ['plans', 'Plans']] : links;
   // Replace the page's DOM as a unit on navigation. Mapbox owns DOM inside
   // workspace maps; it must never be reused by the landing page or another route.
-  return <div key={page} className={`app ${workspace ? 'workspace-app' : ''} ${accountPage ? 'account-app' : ''}`} style={Object.fromEntries(Object.entries(theme).map(([key, value]) => [`--${key}`, value]))}>
-    <header className="site-header">{workspace ? <a className="workspace-brand" href="#home" aria-label="Geo Mapper home" title="Geo Mapper home"><Icon name="layers" size={19} /><span>Geo Mapper</span></a> : <a className="brand" href="#home"><span className="brand-icon"><Icon name="layers" size={25} /></span>Geo Mapper<span className="brand-dot">.</span></a>}
+  return <div key={page} className={`app ${requestedMapId ? 'workspace-app' : ''} ${accountPage ? 'account-app' : ''}`} style={Object.fromEntries(Object.entries(theme).map(([key, value]) => [`--${key}`, value]))}>
+    <header className="site-header">{requestedMapId ? <a className="workspace-brand" href="#home" aria-label="Geo Mapper home" title="Geo Mapper home"><Icon name="layers" size={19} /><span>Geo Mapper</span></a> : <a className="brand" href="#home"><span className="brand-icon"><Icon name="layers" size={25} /></span>Geo Mapper<span className="brand-dot">.</span></a>}
       <nav aria-label="Main navigation">{navigation.map(([id, label]) => <a key={id} className={page === id || (id === 'workspace' && workspace) ? 'active' : ''} href={`#${id}`}>{label}</a>)}</nav>
       <div className="header-actions">{user && <button className="tutorial-button header-tutorial" onClick={openGuide}>Feature guide</button>}<button className="feedback-trigger" onClick={() => setFeedbackPage(shareToken ? 'shared_map' : requestedMapId ? 'map' : page.split('/')[0].slice(0, 40) || 'home')}>Give feedback</button>{user ? <><a className={`text-link ${accountPage ? '' : 'workspace-link'}`} href={accountPage ? "#plans" : "#workspace"}>{accountPage ? currentPlan : "My workspace"}</a><details className="account"><summary>{user.name.split(' ')[0]} <Icon name="chevron" size={14} /></summary><div className="dropdown"><a href="#home">Overview</a><a href="#settings">Settings</a><a href="#plans">Manage plan</a><button onClick={logout}>Log out</button></div></details></> : <><a className="text-link" href="#login">Log in</a><a className="button small" href="#signup">Get started <Icon name="arrow" size={15} /></a></>}</div>
     </header>
@@ -147,7 +163,7 @@ function App() {
       <section className="principles section-wrap"><span className="eyebrow">FROM REPORTS TO EVENTS</span><div><Icon name="layers" /><h3>Choose your sources</h3><p>Start with links to the Telegram channels and groups you already follow.</p></div><div><Icon name="pin" /><h3>Follow new reports</h3><p>The planned service will locate reported events and update your map automatically.</p></div><div><Icon name="map" /><h3>Share one map</h3><p>Premium users will be able to share a snapshot. Viewers can sign up for free to follow later updates.</p></div></section>
 
     </main>}
-    {page === 'why-us' && <main className="section-wrap page-content"><div className="page-heading"><div className="eyebrow">CHOSEN BY YOU. MAPPED FOR YOUR COMMUNITY.</div><h1>The sources you trust.<br />One shared <em>view.</em></h1><p className="lead">For communities and diaspora groups following conflicts, disasters, and local issues that receive little wider coverage. The goal is less time reading separate feeds and locating each report by hand.</p></div><Comparison /><div className="center-cta"><h2>Keep your community in the picture.</h2><a className="button" href="#signup">Set up your sources <Icon name="arrow" size={18} /></a></div></main>}
+    {page === 'why-us' && <main className="section-wrap page-content"><div className="page-heading"><div className="eyebrow">CHOSEN BY YOU. MAPPED FOR YOUR COMMUNITY.</div><h1>The sources you trust.<br />One shared <em>view.</em></h1><p className="lead">For communities and diaspora groups following conflicts, disasters, and local issues that receive little wider coverage. The goal is less time reading separate feeds and locating each report by hand.</p></div><Comparison /><div className="center-cta"><h2>Keep your community in the picture.</h2><a className="button" href="#workspace">Set up your sources <Icon name="arrow" size={18} /></a></div></main>}
     {page === 'pricing' && <Pricing user={user} onPlanChange={async () => setUser(await readProfile(user.id))} />}
     {['signup', 'login'].includes(page) && <Auth key={page} signup={page === 'signup'} />}
     {workspace && !authLoading && (user ? <Workspace key={user.id} userId={user.id} requestedMapId={requestedMapId} notify={setNotice} plan={currentPlan} /> : <div className="gate section-wrap"><Icon name="map" size={42} /><h1>Your sources start here.</h1><p>Log in to save your map and sources.</p><a className="button" href="#login">Log in to continue <Icon name="arrow" size={18} /></a></div>)}
@@ -550,10 +566,16 @@ function Workspace({ notify, plan, requestedMapId, userId }) {
     onSkip={() => setIntroDismissed(true)}
   />;
   if (!requestedMapId) return <main className="section-wrap maps-overview">
-    <div className="maps-overview-heading"><div><span className="eyebrow">YOUR WORKSPACE</span><h1>My maps</h1><p className="muted">Open a map to follow its sources and latest updates.</p></div><button className="button small" disabled={busy || (plan === 'Free' && maps.length >= 1)} onClick={createMap}>{busy ? 'Creating…' : 'Create map'} <Icon name="plus" size={16} /></button></div>
+    <section className="maps-welcome">
+      <div className="maps-welcome-copy"><span className="eyebrow">YOUR WORKSPACE</span><h1>Your world,<br /><em>in view.</em></h1><p>Bring the sources you trust into one shared picture. Pick up where you left off, or start with somewhere new.</p><button className="button small" disabled={busy || (plan === 'Free' && maps.length >= 1)} onClick={createMap}>{busy ? 'Creating…' : 'Create map'} <Icon name="plus" size={16} /></button></div>
+      <div className="maps-welcome-art"><WorkspaceArtwork /><span className="maps-art-caption"><Icon name="layers" size={16} /> Your sources. Your perspective.</span></div>
+    </section>
+    <div className="maps-collection-heading"><div><h2>My maps <span>{maps.length}</span></h2><p className="muted">Your places, sources, and latest updates.</p></div><span className="maps-saved-note"><Icon name="check" size={14} /> Saved to your account</span></div>
     {plan === 'Free' && maps.length >= 1 && <p className="muted">Free includes one map. <a href="#plans">Explore Premium</a> for more maps.</p>}
-    <div className="maps-grid">{maps.map(item => <a className="map-overview-card" key={item.id} href={`#workspace/${item.id}`}><Icon name="map" size={28} /><h2>{item.name || 'Untitled map'}</h2><span>Open map <Icon name="arrow" size={16} /></span></a>)}</div>
-    {!maps.length && <p>Create your first map, then choose the sources you want to follow.</p>}
+    <div className="maps-grid">{maps.map((item, index) => <a className="map-overview-card" key={item.id} href={`#workspace/${item.id}`}><div className="map-card-art"><WorkspaceArtwork variant={index} /><span className="map-card-icon"><Icon name="map" size={22} /></span></div><div className="map-card-body"><span className="eyebrow">PERSONAL MAP</span><h2>{item.name || 'Untitled map'}</h2><span className="map-card-open">Open map <Icon name="arrow" size={18} /></span></div></a>)}
+    {(plan !== 'Free' || maps.length === 0) && <button className="map-create-card" disabled={busy} onClick={createMap}><span className="map-create-icon"><Icon name="plus" size={24} /></span><strong>{maps.length ? 'A new perspective' : 'Your first map starts here'}</strong><span>Choose your sources. Make it your own.</span><span className="map-create-link">{busy ? 'Creating…' : 'Create a map'} <Icon name="arrow" size={16} /></span></button>}
+    </div>
+    <div className="maps-workspace-note"><Icon name="layers" size={23} /><div><strong>A shared view starts with your sources.</strong><p>Open a map to manage sources, explore reports, and choose what to share.</p></div></div>
   </main>;
   if (loading || mapId !== requestedMapId) return <main className="gate section-wrap"><p>{loading || maps.some(item => item.id === requestedMapId) ? 'Loading your map…' : 'This map is unavailable.'}</p><a href="#workspace">Back to my maps</a></main>;
   const counts = locationCounts(points);
