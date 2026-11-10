@@ -21,6 +21,7 @@ import { eventMapPoint, locationCounts } from './lib/locationDisplay.js';
 import { normalizeTelegramLink } from './telegram.js';
 import { readProfile, setupError, supabase } from './lib/supabase.js';
 import { useAccount } from './lib/useAccount.js';
+import { withTimeout } from './lib/requestTimeout.js';
 import { canShareMap, sharedMapToken } from './sharing.js';
 import SharedMap from './SharedMap.jsx';
 const palettes = {
@@ -308,12 +309,12 @@ function Auth({ signup }) {
     try {
       const email = values.get('email').trim();
       const password = values.get('password');
-      const result = signup
-        ? await supabase.auth.signUp({ email, password, options: {
+      const result = await withTimeout(signup
+        ? supabase.auth.signUp({ email, password, options: {
           data: { name: values.get('name').trim() },
           emailRedirectTo: window.location.origin + window.location.pathname,
         } })
-        : await supabase.auth.signInWithPassword({ email, password });
+        : supabase.auth.signInWithPassword({ email, password }));
       if (result.error) throw result.error;
       if (signup && !result.data.session) setMessage('Check your email to confirm your account, then log in.');
 

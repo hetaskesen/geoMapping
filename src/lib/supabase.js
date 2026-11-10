@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { fetchWithTimeout } from './requestTimeout.js';
 
 const url = import.meta.env.VITE_SUPABASE_URL?.trim();
 const key = (import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || import.meta.env.VITE_SUPABASE_ANON_KEY)?.trim();
@@ -14,7 +15,7 @@ try {
     catch { throw new Error('The Supabase API key is invalid. Copy the publishable key from your project.'); }
   }
   if (key.startsWith('sb_secret_') || role === 'service_role') throw new Error('Use a Supabase publishable key for the website.');
-  client = createClient(url, key);
+  client = createClient(url, key, { global: { fetch: fetchWithTimeout } });
 } catch (error) { configurationError = error.message; }
 export const setupError = configurationError;
 export const supabase = client;
