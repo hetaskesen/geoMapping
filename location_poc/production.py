@@ -104,11 +104,14 @@ def prepare_events(message, extraction, geocode, model, include_planned=False, p
             raise ValueError('Invalid gazetteer coordinates')
         note = ('Model-selected geographic candidate; exact incident position is unverified.' if candidate
                 else 'Location unresolved; no incident point selected. Approximate descriptions require a supplied boundary.')
+        if candidate and candidate.get('coordinate_note'):
+            note += ' ' + candidate['coordinate_note']
         if event['assertion'] == 'uncertain' or event['time_status'] == 'unknown':
             note += ' Event assertion or timing also requires review.'
         if event['time_status'] == 'planned':
             note += ' Proposed or planned activity; approval or completion is not established.'
-        assessment = {'percent': None, 'calibrated': False, 'precision': place['precision'],
+        assessment = {'percent': None, 'calibrated': False,
+                      'precision': candidate.get('coordinate_precision', place['precision']) if candidate else place['precision'],
                       'note': note, 'version': VERSION, 'model': model.model,
                       'mention': place['mention'], 'evidence': place['evidence'],
                       'assertion': event['assertion'], 'time_status': event['time_status'],
@@ -119,7 +122,9 @@ def prepare_events(message, extraction, geocode, model, include_planned=False, p
                           'incompatible_type' if not site['compatible_candidate_count'] else
                           'too_many_candidates' if site['compatible_candidate_count'] > 25 else
                           'not_selected'),
-                      'geonames_id': candidate['geonames_id'] if candidate else None,
+                      'geonames_id': candidate['geonames_id'] if candidate and candidate['geonames_id'] > 0 else None,
+                      'gazetteer_source': candidate.get('gazetteer_source', 'geonames') if candidate else None,
+                      'gazetteer_id': candidate['geonames_id'] if candidate else None,
                       'source_url': candidate['source_url'] if candidate else None,
                       'candidates': [{k: c.get(k) for k in ('geonames_id', 'display_name', 'country_code', 'feature_code', 'source_url')}
                                      for c in site['candidates']]}

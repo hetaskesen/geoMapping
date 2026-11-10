@@ -1,0 +1,28 @@
+{
+  "places": [
+    {
+      "id": -1,
+      "name": "Khor Mor gas field",
+      "aliases": ["Khor Mor", "Khormor", "Khormor gas field", "Kor Mor", "Kor Mor gas field", "Khor Mor gas facility"],
+      "latitude": 35.75,
+      "longitude": 44.851,
+      "feature": "S",
+      "code": "GASF",
+      "country": "IQ",
+      "admin1": "",
+      "coordinate_precision": "approximate",
+      "source_url": "https://www.gem.wiki/Khor_Mor_Oil_and_Gas_Field_%28Iraq%29",
+      "identity_source_url": "https://www.danagas.com/operations/kri/",
+      "note": "Approximate gas-field location supplied by Global Energy Monitor; not a surveyed facility point or an incident coordinate. Administrative membership is not encoded."
+    }
+  ],
+  "aliases": [
+    {
+      "geonames_id": 165509,
+      "country": "SY",
+      "code": "PPLA2",
+      "names": ["Sere Kaniye", "Serê Kaniyê", "Serekaniye", "Serêkaniyê", "Ras al Ayn", "Ras al-Ayn"],
+      "source_url": "https://stj-sy.org/wp-content/uploads/2020/10/Deprivation-of-Existence_16_October_2020.pdf"
+    }
+  ]
+}

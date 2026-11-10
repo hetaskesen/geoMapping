@@ -1,4 +1,5 @@
 import io
+from contextlib import closing
 from pathlib import Path
 import sqlite3
 import tempfile
@@ -11,6 +12,32 @@ from location_poc.context import check_parent_context
 
 
 class GazetteerTests(unittest.TestCase):
+    def test_reviewed_supplement_preserves_ambiguity_and_country_context(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'places.sqlite3'
+            with sqlite3.connect(path) as db:
+                initialize(db)
+                db.executemany('INSERT INTO places VALUES (?,?,?,?,?,?,?,?)', [
+                    (1, 'Iraq', 33, 44, 'A', 'PCLI', 'IQ', ''),
+                    (2, 'Sudan', 14, 36, 'A', 'PCLI', 'SD', ''),
+                    (3, 'Khor Mor', 14, 36, 'H', 'STMI', 'SD', ''),
+                    (165509, 'Ras al Ayn', 36.85, 40.07, 'P', 'PPLA2', 'SY', '01')])
+                db.executemany('INSERT INTO names VALUES (?,?)',
+                               [('iraq', 1), ('sudan', 2), ('khor mor', 3)])
+            with closing(GeoNamesGeocoder(path)) as geocoder:
+                self.assertEqual(len(geocoder('Khor Mor')), 2)
+                field = geocoder('Khormor, Iraq')[0]
+                self.assertEqual(field['feature_code'], 'GASF')
+                self.assertEqual(field['coordinate_precision'], 'approximate')
+                self.assertNotIn('geonames.org', field['source_url'])
+                self.assertEqual(geocoder('Khormor, Sudan'), [])
+                self.assertEqual(geocoder('Khormor, unknown province'), [])
+                self.assertEqual(geocoder('Serê Kaniyê')[0]['geonames_id'], 165509)
+            with closing(GeoNamesGeocoder(path, 'SY')) as geocoder:
+                self.assertEqual(geocoder('Khormor'), [])
+            with sqlite3.connect(path) as db:
+                self.assertEqual(db.execute('SELECT count(*) FROM places').fetchone()[0], 4)
+
     def test_test_and_production_commands_use_separate_destinations(self):
         with patch('sys.argv', ['gazetteer', '--countries', 'IQ,SY']), patch('location_poc.gazetteer.build_database') as build:
             main()

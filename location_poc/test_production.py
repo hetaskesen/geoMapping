@@ -31,6 +31,22 @@ def model():
 
 
 class ResolverTests(unittest.TestCase):
+    def test_supplemental_field_keeps_approximate_precision_and_local_identity(self):
+        data = extraction()
+        data['events'][0]['places'][0]['precision'] = 'site'
+        candidate = dict(CANDIDATE, geonames_id=-1, feature_class='S', feature_code='GASF',
+                         gazetteer_source='reviewed_supplement', coordinate_precision='approximate',
+                         coordinate_note='Approximate field location.', source_url='https://example.org/field')
+        resolver = model()
+        resolver.request.return_value['selections'][0]['geonames_id'] = -1
+        row = prepare_events({'text': TEXT}, data, lambda _: [candidate], resolver)[0]
+        assessment = row['location_assessment']
+        self.assertEqual(assessment['precision'], 'approximate')
+        self.assertIsNone(assessment['geonames_id'])
+        self.assertEqual(assessment['gazetteer_id'], -1)
+        self.assertEqual(assessment['gazetteer_source'], 'reviewed_supplement')
+        self.assertIn('Approximate field location.', assessment['note'])
+
     def test_public_notice_uses_explicit_state_before_candidate_cap(self):
         text = 'EIS No. 20260140, Draft, NOAA, WI,\nProposed Green Bay National Estuarine Research Reserve.'
         data = {'events': [{'summary': 'EPA announced a draft review.', 'evidence': text,

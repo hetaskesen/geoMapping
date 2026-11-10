@@ -1,0 +1,27 @@
+### Reviewed missing places and alternate names
+
+`reviewed_places.json` supplements every `GeoNamesGeocoder` instance without
+modifying the downloaded SQLite file. It currently adds the Khor Mor gas field
+and its alternate spellings, plus Sere Kaniye / Serê Kaniyê aliases for the
+existing Ras al-Ayn city record. Each entry includes its evidence source.
+This layer is included in the code deployment and survives GeoNames rebuilds.
+
+To add an alternate name, use a verified GeoNames ID, country and feature code
+under `aliases`. The alias is enabled only when that matching record exists in
+the downloaded dataset. For a missing place, add a `places` entry with a unique,
+stable negative local ID, coordinates, country, feature class/code, aliases,
+source URL, precision and explanatory note. Never reuse a local ID or map a
+facility name to a nearby city. Leave unknown administrative codes blank;
+queries requiring that unverified administrative membership remain unresolved.
+
+Local IDs travel through the resolver's legacy `geonames_id` selection field,
+but saved assessments store them as `gazetteer_id` with
+`gazetteer_source: reviewed_supplement` and a null `geonames_id`.
+Khor Mor's coordinates are explicitly approximate, as supplied by Global Energy
+Monitor; they do not establish an incident position. Existing same-name matches
+remain candidates, and country/type checks still apply.
+
+Restart/redeploy the location worker to load changes. Already completed or
+failed jobs are unchanged until explicitly reprocessed with the location
+worker's `--reprocess-source SOURCE_UUID` option (this makes new model requests).
+
