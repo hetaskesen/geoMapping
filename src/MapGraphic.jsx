@@ -1,4 +1,5 @@
 import { clusterMapLocations } from './lib/markerClusters.js';
+import { isMarkerOnVisibleSurface } from './lib/markerVisibility.js';
 import { reportMarkerAppearance, sourceCategories } from './lib/sourceAppearance.js';
 import { useEffect, useRef, useState } from 'react';
 import mapboxgl from 'mapbox-gl';
@@ -232,6 +233,12 @@ export default function MapGraphic({ interactive = false, points = exampleReport
     const resolved = points.map(point => ({ point, ...locationDisplay(point, threshold) }));
     const groups = groupMapReports(points, threshold);
     let markers = [];
+    const updateMarkerVisibility = () => {
+      for (const { marker } of markers) {
+        const { lng, lat } = marker.getLngLat();
+        marker.getElement().style.visibility = isMarkerOnVisibleSurface(map, [lng, lat]) ? '' : 'hidden';
+      }
+    };
     const rememberPopup = () => {
       const opened = markers.find(({ marker }) => marker.getPopup()?.isOpen());
       openedReport.current = opened ? { key: opened.key,
@@ -240,11 +247,13 @@ export default function MapGraphic({ interactive = false, points = exampleReport
     const renderMarkers = () => {
       if (markers.length) rememberPopup();
       markers.forEach(({ marker }) => marker.remove());
+      const surfaceGroups = groups.filter(group => isMarkerOnVisibleSurface(map, group.coordinates));
       const visibleGroups = interactive && map.getZoom() < 16
-        ? clusterMapLocations(groups, coordinates => map.project(coordinates)) : groups;
+        ? clusterMapLocations(surfaceGroups, coordinates => map.project(coordinates)) : surfaceGroups;
       markers = visibleGroups.map(group => {
         const element = document.createElement('button');
         element.type = 'button';
+        element.style.visibility = isMarkerOnVisibleSurface(map, group.coordinates) ? '' : 'hidden';
         const appearance = reportMarkerAppearance(group.reports);
         element.className = `map-report-marker ${group.uncertain ? 'location-uncertain' : ''} ${group.reports.length > 1 ? 'location-count-marker' : ''} ${group.locations ? 'map-cluster-marker' : ''}`;
         element.style.background = appearance.background;
@@ -273,6 +282,7 @@ export default function MapGraphic({ interactive = false, points = exampleReport
       });
     };
     renderMarkers();
+    map.on('move', updateMarkerVisibility);
     map.on('moveend', renderMarkers);
     map.on('resize', renderMarkers);
     const areas = resolved.filter(item => item.mode === 'area');
@@ -315,6 +325,7 @@ export default function MapGraphic({ interactive = false, points = exampleReport
       markers.forEach(({ marker }) => marker.remove());
       if (instance.current !== map) return;
       map.off('moveend', renderMarkers);
+      map.off('move', updateMarkerVisibility);
       map.off('resize', renderMarkers);
       map.off('load', addAreas);
       map.off('click', fillId, showArea);
