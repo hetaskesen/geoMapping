@@ -17,7 +17,7 @@ function FeedbackChoices({ name, question, options, required = false, disabled }
   </fieldset>;
 }
 
-export default function Feedback({ page, onClose }) {
+export default function Feedback({ page, prompted, onClose }) {
   const dialog = useRef(null);
   const submissionId = useRef(crypto.randomUUID());
   const [busy, setBusy] = useState(false);
@@ -51,6 +51,7 @@ export default function Feedback({ page, onClose }) {
     <button className="place-close" type="button" onClick={onClose} disabled={busy} aria-label="Close feedback">×</button>
     <h2 id="feedback-title">{sent ? 'Thanks for your feedback' : 'Help improve Geo Mapper'}</h2>
     {sent ? <><p role="status">Your feedback has been saved.</p><button className="button small" onClick={onClose}>Done</button></> : <form onSubmit={submit}>
+      {prompted && <p>Tell us how Geo Mapper is working for you. Your feedback helps us decide what to improve.</p>}
       <p className="muted">Questions marked * are required. Everything else is optional. Ratings go from 1 (not useful / poor) to 10 (very useful / excellent).</p>
       <div className="feedback-questions">{RATINGS.map(([key, label]) => <FeedbackChoices key={key} name={key} question={label} options={Array.from({ length: 10 }, (_, index) => String(index + 1))} required={key !== 'telegram_rating'} disabled={busy} />)}
       <FeedbackChoices name="sources_used" question="How many sources have you used in Geo Mapper?" options={['0', '1', '2-3', '4-5', '6-10', '10+']} disabled={busy} />
@@ -60,6 +61,7 @@ export default function Feedback({ page, onClose }) {
       {error && <p className="form-error" role="alert">{error}</p>}
       {!supabase && <p role="alert">Feedback is unavailable until the app is connected.</p>}
       <button className="button" disabled={busy || !supabase}>{busy ? 'Sending…' : 'Send feedback'}</button>
+      {prompted && <button className="text-link" type="button" onClick={onClose} disabled={busy}>Maybe later</button>}
     </form>}
   </dialog>;
 }

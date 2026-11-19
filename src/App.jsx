@@ -107,6 +107,7 @@ function App() {
   const [notice, setNotice] = useState('');
   const [guideReturn, setGuideReturn] = useState('workspace');
   const [feedbackPage, setFeedbackPage] = useState(null);
+  const [feedbackPromptAccount, setFeedbackPromptAccount] = useState(null);
   useEffect(() => {
     const change = () => {
       setPage(location.hash.slice(1) || 'home');
@@ -135,6 +136,8 @@ function App() {
     const { error } = await supabase.auth.signOut();
     if (error) { setNotice(error.message); return; }
     setUser(null);
+    setFeedbackPromptAccount(null);
+    setFeedbackPage(null);
     go('home');
   };
   const workspace = page === 'workspace' || /^workspace\/[0-9a-f-]{36}$/i.test(page);
@@ -142,6 +145,26 @@ function App() {
   const accountPage = Boolean(user) && (workspace || ['settings', 'plans', 'guide'].includes(page));
   const currentPlan = user?.plan || 'Free';
   const shareToken = sharedMapToken(page);
+  const feedbackContext = shareToken ? 'shared_map' : requestedMapId ? 'map' : page.split('/')[0].slice(0, 40) || 'home';
+  const userId = user?.id;
+  useEffect(() => {
+    if (!feedbackPromptAccount || feedbackPromptAccount !== userId || ['login', 'signup'].includes(page)) return;
+    let active = true;
+    async function checkFeedback() {
+      try {
+        const { data, error } = await withTimeout(supabase.rpc('has_submitted_feedback'));
+        if (active && !error && data === false) {
+          setFeedbackPage(current => current || { page: feedbackContext, prompted: true });
+        }
+      } catch {
+        // Leave manual feedback available if submission status is unavailable.
+      } finally {
+        if (active) setFeedbackPromptAccount(null);
+      }
+    }
+    void checkFeedback();
+    return () => { active = false; };
+  }, [feedbackPromptAccount, userId, page, feedbackContext]);
   const saveUser = async next => {
     try {
       const { error } = await supabase.from('profiles').update({ name: next.name }).eq('id', user.id);
@@ -156,7 +179,7 @@ function App() {
   return <div key={page} className={`app ${requestedMapId ? 'workspace-app' : ''} ${accountPage ? 'account-app' : ''}`} style={Object.fromEntries(Object.entries(theme).map(([key, value]) => [`--${key}`, value]))}>
     <header className="site-header">{requestedMapId ? <a className="workspace-brand" href="#home" aria-label="Geo Mapper home" title="Geo Mapper home"><Icon name="layers" size={19} /><span>Geo Mapper</span></a> : <a className="brand" href="#home"><span className="brand-icon"><Icon name="layers" size={25} /></span>Geo Mapper<span className="brand-dot">.</span></a>}
       <nav aria-label="Main navigation">{navigation.map(([id, label]) => <a key={id} className={page === id || (id === 'workspace' && workspace) ? 'active' : ''} href={`#${id}`}>{label}</a>)}</nav>
-      <div className="header-actions">{user && <button className="tutorial-button header-tutorial" onClick={openGuide}>Feature guide</button>}<button className="feedback-trigger" onClick={() => setFeedbackPage(shareToken ? 'shared_map' : requestedMapId ? 'map' : page.split('/')[0].slice(0, 40) || 'home')}>Give feedback</button>{user ? <><a className={`text-link ${accountPage ? '' : 'workspace-link'}`} href={accountPage ? "#plans" : "#workspace"}>{accountPage ? currentPlan : "My workspace"}</a><details className="account"><summary>{user.name.split(' ')[0]} <Icon name="chevron" size={14} /></summary><div className="dropdown"><a href="#home">Overview</a><a href="#settings">Settings</a><a href="#plans">Manage plan</a><button onClick={logout}>Log out</button></div></details></> : <><a className="text-link" href="#login">Log in</a><a className="button small" href="#signup">Get started <Icon name="arrow" size={15} /></a></>}</div>
+      <div className="header-actions">{user && <button className="tutorial-button header-tutorial" onClick={openGuide}>Feature guide</button>}<button className="feedback-trigger" onClick={() => setFeedbackPage({ page: feedbackContext })}>Give feedback</button>{user ? <><a className={`text-link ${accountPage ? '' : 'workspace-link'}`} href={accountPage ? "#plans" : "#workspace"}>{accountPage ? currentPlan : "My workspace"}</a><details className="account"><summary>{user.name.split(' ')[0]} <Icon name="chevron" size={14} /></summary><div className="dropdown"><a href="#home">Overview</a><a href="#settings">Settings</a><a href="#plans">Manage plan</a><button onClick={logout}>Log out</button></div></details></> : <><a className="text-link" href="#login">Log in</a><a className="button small" href="#signup">Get started <Icon name="arrow" size={15} /></a></>}</div>
     </header>
     {accountError && <p className="section-wrap" role="alert">{accountError}</p>}
     {authLoading && <p className="section-wrap" role="status">Loading your account…</p>}
@@ -166,7 +189,7 @@ function App() {
     </main>}
     {page === 'why-us' && <main className="section-wrap page-content"><div className="page-heading"><div className="eyebrow">CHOSEN BY YOU. MAPPED FOR YOUR COMMUNITY.</div><h1>The sources you trust.<br />One shared <em>view.</em></h1><p className="lead">For communities and diaspora groups following conflicts, disasters, and local issues that receive little wider coverage. The goal is less time reading separate feeds and locating each report by hand.</p></div><Comparison /><div className="center-cta"><h2>Keep your community in the picture.</h2><a className="button" href="#workspace">Set up your sources <Icon name="arrow" size={18} /></a></div></main>}
     {page === 'pricing' && <Pricing user={user} onPlanChange={async () => setUser(await readProfile(user.id))} />}
-    {['signup', 'login'].includes(page) && <Auth key={page} signup={page === 'signup'} />}
+    {['signup', 'login'].includes(page) && <Auth key={page} signup={page === 'signup'} onSignedIn={setFeedbackPromptAccount} />}
     {workspace && !authLoading && (user ? <Workspace key={user.id} userId={user.id} requestedMapId={requestedMapId} notify={setNotice} plan={currentPlan} /> : <div className="gate section-wrap"><Icon name="map" size={42} /><h1>Your sources start here.</h1><p>Log in to save your map and sources.</p><a className="button" href="#login">Log in to continue <Icon name="arrow" size={18} /></a></div>)}
     {shareToken && !authLoading && <SharedMap key={shareToken} token={shareToken} user={user} />}
     {page === 'colors' && <Colors theme={theme} setTheme={setTheme} notify={setNotice} />}
@@ -179,7 +202,7 @@ function App() {
     {!workspace && !accountPage && page !== 'guide' && <footer className="section-wrap"><a className="brand" href="#home"><Icon name="layers" size={20} />Geo Mapper.</a><span>Your trusted sources. A shared view of events.</span></footer>}
     {page === 'guide' && !authLoading && !user && <main className="gate section-wrap"><h1>Explore Geo Mapper</h1><a className="button" href="#login">Log in to continue</a></main>}
     {page === 'guide' && user && <FeatureSlideshow key={user.id} manual onDone={() => go(guideReturn)} onSkip={() => go(guideReturn)} />}
-    {feedbackPage && <Feedback page={feedbackPage} onClose={() => setFeedbackPage(null)} />}
+    {feedbackPage && <Feedback {...feedbackPage} onClose={() => setFeedbackPage(null)} />}
     {notice && <div className="toast" role="status">{notice}<button aria-label="Dismiss notification" onClick={() => setNotice('')}><Icon name="close" size={16} /></button></div>}
   </div>;
 }
@@ -297,7 +320,7 @@ function Comparison() {
     <div className="trust-note"><h3>You decide which sources to trust.</h3><p>Geo Mapper is designed to map reports from your chosen sources. It does not independently verify the reports or establish that an event occurred.</p></div>
   </div>;
 }
-function Auth({ signup }) {
+function Auth({ signup, onSignedIn }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
@@ -317,7 +340,7 @@ function Auth({ signup }) {
         : supabase.auth.signInWithPassword({ email, password }));
       if (result.error) throw result.error;
       if (signup && !result.data.session) setMessage('Check your email to confirm your account, then log in.');
-
+      if (!signup && result.data.session) onSignedIn(result.data.session.user.id);
     } catch (failure) {
       const emailLimited = failure.code === 'over_email_send_rate_limit'
         || /email rate limit exceeded/i.test(failure.message || '');
