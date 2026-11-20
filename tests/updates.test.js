@@ -40,7 +40,7 @@ test('sections distinguish no geography from failed resolution and processing', 
   assert.equal(updateSection(completed([event('no_candidates')])), 'review');
   assert.equal(updateSection(completed([event('selected', 36, 44)])), 'mapped');
   assert.equal(updateSection({ events: [], location_jobs: [{ status: 'running' }] }), 'processing');
-  assert.equal(updateSection({ events: [], location_jobs: { status: 'failed' } }), 'review');
+  assert.equal(updateSection({ events: [], location_jobs: { status: 'failed' } }), 'failed');
   assert.equal(updateSection({ events: [] }), 'processing');
 });
 

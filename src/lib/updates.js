@@ -2,13 +2,13 @@ import { eventMapPoint, locationDisplay, newestFirst } from './locationDisplay.j
 
 export const UPDATE_SECTIONS = [
   ['all', 'All updates'], ['mapped', 'On map'], ['review', 'Needs review'],
-  ['general', 'General updates'], ['processing', 'Processing'],
+  ['general', 'General updates'], ['processing', 'Processing'], ['failed', 'Processing failed'],
 ];
 
 export function updateSection(post) {
   const events = post.events || [];
   const job = Array.isArray(post.location_jobs) ? post.location_jobs[0] : post.location_jobs;
-  if (job?.status === 'failed') return 'review';
+  if (job?.status === 'failed') return 'failed';
   if (!job || job.status === 'queued' || job.status === 'running') return 'processing';
   const unresolved = events.some(event => {
     const assessment = event.location_assessment || {};

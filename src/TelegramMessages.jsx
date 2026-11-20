@@ -33,7 +33,7 @@ export default function TelegramMessages({ sourceId }) {
     {result.job?.error && <p role="alert">{result.job.error} Remove this source and add it again to retry.</p>}
     {result.locations && <p>Location processing: {result.locations.queued} queued · {result.locations.running} processing · {result.locations.completed} processed · {result.locations.failed} failed</p>}
     {!result.loading && !result.error && result.job?.status === 'completed' && !result.posts.length && <p>No messages were imported in this history window. Check the original channel has posts in this period.</p>}
-    {result.locations?.failed > 0 && <p>Some messages could not be processed. Open Needs review in Daily updates for details.</p>}
+    {result.locations?.failed > 0 && <p>In Daily updates, select this source and open Processing failed for error details. The source total can include failures outside the selected date range.</p>}
     {result.locations?.completed > 0 && <p>Processed messages may have no identifiable event location. Check Daily updates for mapped reports and unresolved locations.</p>}
     <div style={{ maxHeight: 260, overflowY: 'auto' }}>{result.posts.map(post => <article key={post.id}>
       <a href={post.url} target="_blank" rel="noreferrer">{new Date(post.published_at).toLocaleString()}</a>

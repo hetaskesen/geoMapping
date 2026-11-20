@@ -8,9 +8,10 @@ import { loadUpdates } from './lib/loadUpdates.js';
 const SECTION_NOTES = {
   all: 'All source updates in your selected date ranges.',
   mapped: 'Updates with a map location. Some also need review.',
-  review: 'Updates with location, timing or processing details to review.',
+  review: 'Updates with unresolved location, assertion or timing details.',
   general: 'Messages retained without a mapped event location.',
   processing: 'Imported messages awaiting location processing.',
+  failed: 'Messages whose location processing failed in the selected date ranges.',
 };
 
 export default function UpdatesPanel({ sources, historyFilter, historyWindows, refreshKey, onRefresh, onShowLocation }) {
@@ -64,7 +65,8 @@ export default function UpdatesPanel({ sources, historyFilter, historyWindows, r
     {!result.loading && !result.error && result.counts.all > 0 && <p className="updates-caption" role="status">
       {result.counts.processing > 0 ? `${result.counts.processing} updates waiting for or undergoing location processing. This panel checks automatically. If updates remain queued, location processing may be unavailable.`
         : 'Location processing has finished for the updates in this date range.'}
-      {result.counts.review > 0 && ' Open Needs review to inspect unresolved locations or processing issues.'}
+      {result.counts.review > 0 && ' Open Needs review to inspect unresolved location, assertion or timing details.'}
+      {result.counts.failed > 0 && ' Open Processing failed for error details.'}
       {result.counts.mapped === 0 && ' No map locations are available in this date range.'}
     </p>}
     <div className="updates-scroll" tabIndex={0} aria-label="Messages by sent date" aria-busy={result.loading}>
@@ -92,7 +94,7 @@ export default function UpdatesPanel({ sources, historyFilter, historyWindows, r
             {bucket === 'general' && <p className="update-note">No mapped event location is recorded for this message.</p>}
             {bucket === 'processing' && <p className="update-note">{job?.status === 'running' ? 'Finding event locations now.' : 'Waiting for location processing.'} This panel updates automatically.</p>}
             {job?.status === 'failed' && <p className="update-note">Location processing needs attention. {job.error}</p>}
-            {bucket === 'review' && job?.status !== 'failed' && <p className="update-note">Some location, assertion or timing details need review.</p>}
+            {bucket === 'review' && <p className="update-note">Some location, assertion or timing details need review.</p>}
             <div className="update-actions">
               {mapped.map(event => <span key={event.id} className="update-location-actions"><button onClick={() => onShowLocation(eventMapPoint({ ...event, messages: post }))}>Show {event.location_assessment?.mention || 'location'}</button><button className="location-correction-trigger" aria-label={`Incorrect region for ${event.location_assessment?.mention || event.title}`} onClick={() => setCorrectionReport(eventMapPoint({ ...event, messages: post }))}>Incorrect region</button></span>)}
               {post.url?.startsWith('https://') && <a href={post.url} target="_blank" rel="noreferrer">Original source ↗</a>}
