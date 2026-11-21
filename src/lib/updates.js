@@ -10,13 +10,16 @@ export function updateSection(post) {
   const job = Array.isArray(post.location_jobs) ? post.location_jobs[0] : post.location_jobs;
   if (job?.status === 'failed') return 'failed';
   if (!job || job.status === 'queued' || job.status === 'running') return 'processing';
-  const unresolved = events.some(event => {
+  // A completed report can still need review for timing or what it claims.
+  const needsReview = events.some(event => {
     const assessment = event.location_assessment || {};
-    return assessment.assertion === 'uncertain' || assessment.time_status === 'unknown'
-      || (locationDisplay(eventMapPoint(event)).mode === 'unmapped'
-        && assessment.resolution_status !== 'no_geography');
+    if (assessment.assertion === 'uncertain' || assessment.time_status === 'unknown') return true;
+
+    // Some reports are expected to have no geography.
+    if (assessment.resolution_status === 'no_geography') return false;
+    return locationDisplay(eventMapPoint(event)).mode === 'unmapped';
   });
-  if (unresolved) return 'review';
+  if (needsReview) return 'review';
   if (events.some(event => locationDisplay(eventMapPoint(event)).mode !== 'unmapped')) return 'mapped';
   return 'general';
 }

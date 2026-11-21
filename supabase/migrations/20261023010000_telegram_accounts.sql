@@ -29,6 +29,7 @@ create or replace function public.add_telegram_import(target_map uuid, source_ti
 returns uuid language plpgsql security definer set search_path = '' as $$
 declare source uuid; job uuid; connection uuid;
 begin
+ -- Check map ownership before writing on the caller's behalf.
  if auth.uid() is null or not exists (select 1 from public.maps where id = target_map and owner_id = auth.uid()) then
   raise exception 'Map not found.' using errcode = '42501';
  end if;
@@ -43,6 +44,7 @@ begin
  if source_url is null or source_url !~ '^https://t\.me/([a-z][a-z0-9_]{3,31}|\+[A-Za-z0-9_-]+|joinchat/[A-Za-z0-9_-]+)$' then
   raise exception 'Use a Telegram channel or invite link.';
  end if;
+ -- Save the source and its queued import in the same transaction.
  insert into public.sources(map_id,title,url) values(target_map,source_title,source_url) returning id into source;
  insert into public.telegram_imports(source_id,days,connection_id) values(source,history_days,connection) returning id into job;
  return job;

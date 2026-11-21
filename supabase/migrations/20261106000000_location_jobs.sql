@@ -17,6 +17,7 @@ grant select on public.location_jobs to authenticated;
 grant all on public.location_jobs to service_role;
 
 create function private.queue_location_job() returns trigger
+
 language plpgsql security definer set search_path = '' as $$
 begin
   if tg_op = 'UPDATE' and new.text is not distinct from old.text then return new; end if;

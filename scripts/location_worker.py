@@ -65,16 +65,28 @@ def process_one(db, model, geocode):
     if not job:
         return False
     try:
-        if len(job['text']) > 20000:
+        text = job['text']
+        if len(text) > 20000:
             raise ValueError('Message exceeds extraction size limit')
         government = job.get('media_type') == 'public_update'
         context = {'published_at': job['published_at'].isoformat()}
         if government:
             context['date_basis'] = 'publication_date'
-        extraction = validate_extraction(model(job['text'], **context), job['text']) if job['text'].strip() else {'events': []}
-        if len(extraction['events']) > 30 or sum(len(e['places']) for e in extraction['events']) > 100:
+        # Send the whole post so the model can separate events using context.
+        extraction = {'events': []}
+        if text.strip():
+            extraction = validate_extraction(model(text, **context), text)
+
+        events = extraction['events']
+        place_count = sum(len(event['places']) for event in events)
+        if len(events) > 30 or place_count > 100:
             raise ValueError('Extraction exceeds event limit')
-        rows = prepare_events(job, extraction, geocode, model, include_planned=government, public_updates=government)
+
+        # Look up event sites and keep unresolved sites for review.
+        rows = prepare_events(
+            job, extraction, geocode, model,
+            include_planned=government, public_updates=government,
+        )
         if government:
             for row in rows:
                 row['location_assessment']['date_basis'] = 'publication_date'
@@ -88,18 +100,22 @@ def process_one(db, model, geocode):
                 reasons[status] = reasons.get(status, 0) + 1
             detail = ', '.join(f'{key}={value}' for key, value in sorted(reasons.items()))
             excluded = {}
-            for event in extraction['events']:
-                category = ('denied' if event['assertion'] == 'denied' else
-                            event['time_status'] if event['time_status'] == 'historical' or
-                            (event['time_status'] == 'planned' and not government) else
-                            'no_event_site' if not any(p['role'] == 'event_site' for p in event['places']) else None)
-                if category:
-                    excluded[category] = excluded.get(category, 0) + 1
+            for event in events:
+                timing = event['time_status']
+                if event['assertion'] == 'denied':
+                    category = 'denied'
+                elif timing == 'historical' or (timing == 'planned' and not government):
+                    category = timing
+                elif not any(place['role'] == 'event_site' for place in event['places']):
+                    category = 'no_event_site'
+                else:
+                    continue
+                excluded[category] = excluded.get(category, 0) + 1
             if excluded:
                 detail += ' Excluded: ' + ', '.join(f'{key}={value}' for key, value in sorted(excluded.items()))
             print(f"Location job {job['message_id']}: saved {len(rows)} event locations; "
                   f"{mapped} mapped, {len(rows) - mapped} unresolved; "
-                  f"{len(extraction['events'])} extracted events. {detail}", flush=True)
+                  f"{len(events)} extracted events. {detail}", flush=True)
         else:
             print(f"Location job {job['message_id']}: superseded by edit/deletion.", flush=True)
     except (ValueError, OSError, URLError) as error:

@@ -553,19 +553,44 @@ function Workspace({ notify, plan, requestedMapId, userId }) {
       setSourceError(error.message);
       return;
     }
-    if (!telegramConnected) { setSourceError('Connect your Telegram account in the sidebar first.'); return; }
-    if (!title) { setSourceError('Enter a name for this source.'); return; }
-    if (sources.length >= sourceLimit) { setSourceError('Your Free plan allows up to 3 sources. Premium subscriptions are coming soon.'); return; }
-    if (sources.some(item => item.url === url)) { setSourceError('This source link is already on your map.'); return; }
+    if (!telegramConnected) {
+      setSourceError('Connect your Telegram account in the sidebar first.');
+      return;
+    }
+    if (!title) {
+      setSourceError('Enter a name for this source.');
+      return;
+    }
+    if (sources.length >= sourceLimit) {
+      setSourceError('Your Free plan allows up to 3 sources. Premium subscriptions are coming soon.');
+      return;
+    }
+    if (sources.some(source => source.url === url)) {
+      setSourceError('This source link is already on your map.');
+      return;
+    }
     if (busy || !mapId) return;
+
     setBusy(true);
     try {
-      const { error } = await supabase.rpc('add_telegram_import', { target_map: mapId, source_title: title, source_url: url, history_days: Number(data.get('days')) });
+      // The database saves the source and queues the job for the Telegram worker.
+      const { error } = await supabase.rpc('add_telegram_import', {
+        target_map: mapId,
+        source_title: title,
+        source_url: url,
+        history_days: Number(data.get('days')),
+      });
       if (error) throw error;
-      setReload(value => value + 1); setAdding(false); setSourceError('');
+
+      setReload(value => value + 1);
+      setAdding(false);
+      setSourceError('');
       notify('Telegram import queued. Select the source to see progress and messages.');
-    } catch (error) { setSourceError(error.message); }
-    finally { setBusy(false); }
+    } catch (error) {
+      setSourceError(error.message);
+    } finally {
+      setBusy(false);
+    }
   };
   const addPublicData = async provider => {
     if (busy) return;
