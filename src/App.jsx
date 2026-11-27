@@ -490,7 +490,7 @@ function Workspace({ notify, plan, requestedMapId, userId }) {
                 .in('messages.source_id', data.map(item => item.id))
                 .or(sourceHistoryFilter(data, historyDays, sourceHistoryDays, plan === 'Free', historyNow), { referencedTable: 'messages' }).order('id').range(offset, offset + 499);
               if (eventError) throw eventError;
-              savedEvents.push(...batch.filter(event => {
+              savedEvents.push(...batch.filter(evenfort => {
                 const days = historyDaysForSource(event.messages.source_id, historyDays, sourceHistoryDays, plan === 'Free');
                 const date = Date.parse(eventDate(event, event.messages));
                 return Number.isFinite(date) && date <= historyNow && (!days || date >= historyNow - days * 86400000);

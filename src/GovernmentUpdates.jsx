@@ -90,7 +90,7 @@ export default function GovernmentUpdates({ sourceId, onRefresh }) {
     <p>New notices are checked daily. Your date filter controls which notices you see. A proposal is not an approval; a grant opportunity is not an award.</p>
     {result.error && <p role="alert">{result.error}</p>}
     <p role="status">{result.jobs.filter(job => job.checked_at).length} / {providers.length} topic feeds checked. Counts below may overlap when a notice matches multiple topics.</p>
-    {result.locations && <p>Location processing: {result.locations.queued} queued · {result.locations.running} processing · {result.locations.completed} processed · {result.locations.failed} failed</p>}
+    {result.locations && <p>Location processing: {result.locations.queued} queued · {result.locations.running} processing · {result.locations.completed} processed</p>}
     {result.locations?.failed > 0 && <button className="button outline small" disabled={retrying} onClick={retryLocations}>{retrying ? 'Queuing retries…' : 'Retry failed location jobs'}</button>}
     {retryMessage && <p role="status">{retryMessage}</p>}
     <button className="button outline small" disabled={!providers.length} onClick={() => onRefresh([...jobs.keys()])}>Refresh public updates</button>

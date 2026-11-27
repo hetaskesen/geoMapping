@@ -31,7 +31,7 @@ export default function TelegramMessages({ sourceId }) {
     {result.job && <p>Last {result.job.days} days · {({ queued: 'Import queued', running: 'Importing messages…', completed: 'Import complete', failed: 'Import failed' })[result.job.status] || result.job.status}{result.job.status === 'completed' ? ` · ${result.job.message_count} messages` : ''}</p>}
     {(result.job?.status === 'queued' || result.job?.status === 'running') && <p>Import progress checks automatically every 5 seconds. Location processing follows the import.</p>}
     {result.job?.error && <p role="alert">{result.job.error} Remove this source and add it again to retry.</p>}
-    {result.locations && <p>Location processing: {result.locations.queued} queued · {result.locations.running} processing · {result.locations.completed} processed · {result.locations.failed} failed</p>}
+    {result.locations && <p>Location processing: {result.locations.queued} queued · {result.locations.running} processing · {result.locations.completed} processed</p>}
     {!result.loading && !result.error && result.job?.status === 'completed' && !result.posts.length && <p>No messages were imported in this history window. Check the original channel has posts in this period.</p>}
     {result.locations?.failed > 0 && <p>In Daily updates, select this source and open Processing failed for error details. The source total can include failures outside the selected date range.</p>}
     {result.locations?.completed > 0 && <p>Processed messages may have no identifiable event location. Check Daily updates for mapped reports and unresolved locations.</p>}
