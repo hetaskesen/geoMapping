@@ -22,9 +22,11 @@ export function useAccount() {
           let testingError = '';
           if (['SIGNED_IN', 'INITIAL_SESSION'].includes(event)) {
             try {
-              const { error } = await withTimeout(supabase.rpc('grant_testing_access'), 5000);
-              if (error) testingError = 'You’re signed in, but free testing Premium could not be activated. Please try the testing button on the Plans page.';
-            } catch { testingError = 'You’re signed in, but free testing Premium could not be activated. Please try the testing button on the Plans page.'; }
+              const { error } = await withTimeout(supabase.rpc('grant_testing_access'));
+              if (error) throw error;
+            } catch (error) {
+              testingError = `Automatic testing Premium activation failed. You can retry on the Plans page. ${error.message}`;
+            }
           }
           let user = await withTimeout(readProfile(session.user.id));
           if (user.name === 'New user' && session.user.user_metadata?.name) {
@@ -33,7 +35,7 @@ export function useAccount() {
             user = await withTimeout(readProfile(user.id));
           }
           if (active && current === revision) {
-            setAccount({ user, loading: false, error: testingError });
+            setAccount({ user, loading: false, error: user.plan === 'Free' ? testingError : '' });
             if (['SIGNED_IN', 'INITIAL_SESSION'].includes(event) && session.user.last_sign_in_at) {
               void recordUserEvent('signed_in', `signed_in:${session.user.last_sign_in_at}`);
             }

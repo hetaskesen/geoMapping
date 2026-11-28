@@ -214,10 +214,10 @@ function Pricing({ user, onPlanChange }) {
     if (activating) return;
     setActivating(true); setPlanError('');
     try {
-      const { error } = await supabase.rpc('activate_testing_premium');
+      const { error } = await withTimeout(supabase.rpc('activate_testing_premium'));
       if (error) throw error;
       await onPlanChange();
-    } catch { setPlanError('Testing access could not be activated. Please try again.'); }
+    } catch (error) { setPlanError(`Testing Premium activation failed. ${error.message}`); }
     finally { setActivating(false); }
   };
   const plans = [
@@ -239,13 +239,13 @@ function Pricing({ user, onPlanChange }) {
   ];
   return <main className="section-wrap page-content">
     <div className="page-heading"><span className="eyebrow">{user ? "YOUR PLAN" : "ON YOUR OWN, OR TOGETHER"}</span><h1>A plan for your<br /><em>perspective.</em></h1><p className="lead">Choose a plan for the maps and sources you follow.</p><p className="muted">Free includes one map, three sources and 14 days of history. Premium includes more maps, more sources and share links. Individual Premium is free during testing. No card required. Business Premium is coming soon.</p></div>
+    {planError && <p className="form-error" role="alert">{planError}</p>}
     <div className="pricing-grid plans-grid">{plans.map((plan, index) => <article key={plan.name} className={`price-card ${index === 1 ? 'featured' : ''}`}>
       <span className="eyebrow">{plan.audience}</span><h2>{plan.name}</h2><div className="plan-price">{plan.price}</div><p>{plan.description}</p>
       <ul>{plan.features.map(feature => <li key={feature}><Icon name="check" size={17} />{feature}</li>)}</ul>
       {user ? <button className="button outline" disabled={activating || user.plan === plan.name || index === 2 || (index === 1 && user.plan === 'Business Premium')} onClick={index === 0 ? () => setShowDowngrade(true) : activateTesting}>{user.plan === plan.name ? 'Current plan' : index === 0 ? 'Downgrade to Free' : index === 1 ? activating ? 'Activating…' : user.plan === 'Business Premium' ? 'Included in your plan' : 'Free during testing' : 'Coming soon'}</button> : index === 2 ? <button className="button outline" disabled>Coming soon</button> : <a className="button" href="#signup">{index === 0 ? 'Create a free account' : 'Free during testing'} <Icon name="arrow" size={15} /></a>}
     </article>)}</div>
     <section className="sharing-explainer"><span className="eyebrow">SHARED MAPS</span><h2>Share with Premium.<br />Follow updates for free.</h2><div className="sharing-columns"><div><h3>Premium map owners</h3><p>Individual and Business Premium users can create share links. Each link captures the latest map update at the moment it is created.</p></div><div><h3>Visitors and free accounts</h3><p>Visitors see that snapshot without an account. Signing up for a free account unlocks subsequent updates as new reports are collected. Viewing later updates does not require Premium for now.</p></div></div><p className="muted">Public notices are checked daily. Connected Telegram sources update as new reports are collected.</p></section>
-    {planError && <p className="form-error" role="alert">{planError}</p>}
     {showDowngrade && <DowngradeDialog onClose={() => setShowDowngrade(false)} onDone={onPlanChange} />}
   </main>;
 }
@@ -490,7 +490,7 @@ function Workspace({ notify, plan, requestedMapId, userId }) {
                 .in('messages.source_id', data.map(item => item.id))
                 .or(sourceHistoryFilter(data, historyDays, sourceHistoryDays, plan === 'Free', historyNow), { referencedTable: 'messages' }).order('id').range(offset, offset + 499);
               if (eventError) throw eventError;
-              savedEvents.push(...batch.filter(evenfort => {
+              savedEvents.push(...batch.filter(event => {
                 const days = historyDaysForSource(event.messages.source_id, historyDays, sourceHistoryDays, plan === 'Free');
                 const date = Date.parse(eventDate(event, event.messages));
                 return Number.isFinite(date) && date <= historyNow && (!days || date >= historyNow - days * 86400000);
@@ -632,7 +632,12 @@ function Workspace({ notify, plan, requestedMapId, userId }) {
     </div>
     <div className="maps-workspace-note"><Icon name="layers" size={23} /><div><strong>A shared view starts with your sources.</strong><p>Open a map to manage sources, explore reports, and choose what to share.</p></div></div>
   </main>;
-  if (loading || mapId !== requestedMapId) return <main className="gate section-wrap"><p>{loading || maps.some(item => item.id === requestedMapId) ? 'Loading your map…' : 'This map is unavailable.'}</p><a href="#workspace">Back to my maps</a></main>;
+  if (loading) return <main className="gate section-wrap" role="status">Loading your map…</main>;
+  if (mapId !== requestedMapId) return <main className="gate section-wrap">
+    <h1>Map unavailable</h1>
+    <p>The map may have been deleted or belong to another account. If someone sent you this URL, ask them for a share link.</p>
+    <a className="button" href="#workspace">Back to my maps</a>
+  </main>;
   const counts = locationCounts(points);
   return <main className={`workspace ${collapsed ? 'collapsed' : ''}`}>
     <aside id="workspace-sources" className="workspace-sidebar">
