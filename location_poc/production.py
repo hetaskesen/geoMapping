@@ -2,7 +2,7 @@
 import json
 import math
 
-from .llm import object_schema
+from .llm import EvidenceValidationError, object_schema
 
 VERSION = 'location-production-v2'
 SELECTIONS = object_schema({'selections': {'type': 'array', 'items': object_schema({
@@ -82,7 +82,7 @@ def prepare_events(message, extraction, geocode, model, include_planned=False, p
                 raise ValueError('Unknown or repeated event selection')
             evidence = selection['evidence']
             if not isinstance(evidence, str) or not evidence.strip() or evidence not in extraction['events'][key[0]]['evidence']:
-                raise ValueError('Geographic selection lacks source evidence')
+                raise EvidenceValidationError('Geographic selection lacks source evidence')
             ident = selection['geonames_id']
             if ident is not None and (type(ident) is not int or ident not in {c['geonames_id'] for c in allowed[key]['candidates']}):
                 raise ValueError('Model chose an unsupplied geographic ID')

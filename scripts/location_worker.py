@@ -1,6 +1,7 @@
 """Convert Supabase Telegram messages into evidence-linked geographic events."""
 import argparse
 from contextlib import closing
+from datetime import datetime
 import os
 import signal
 from pathlib import Path
@@ -13,7 +14,7 @@ from uuid import UUID
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from location_poc.gazetteer import GeoNamesGeocoder, build_database
-from location_poc.llm import ExtractionAPIError, OpenAIExtractor, validate_extraction
+from location_poc.llm import EvidenceValidationError, ExtractionAPIError, OpenAIExtractor, validate_extraction
 from location_poc.production import prepare_events
 
 LOCK = 784192037
@@ -30,6 +31,26 @@ def requeue_source(db, source_id):
         where j.message_id in (select coalesce(m.shared_message_id,m.id) from public.messages m where m.source_id=%s)
         and not exists(select 1 from public.messages c where c.id=j.message_id and c.raw_json @> '{"structured_public":true}'::jsonb)
         and j.status in ('completed','failed')""", (source_id,)).rowcount
+
+
+def retry_failed_telegram(db, source_id, start, end):
+    return db.execute("""update public.location_jobs j set status='queued', attempts=0,
+        revision=j.revision+1, next_attempt_at=now(), error=null, updated_at=now()
+        from public.messages m join public.sources s on s.id=m.source_id
+        where j.message_id=m.id and j.status='failed' and s.kind='telegram'
+        and s.id=%s and m.shared_message_id is null
+        and not coalesce(m.raw_json @> '{"structured_public":true}'::jsonb,false)
+        and m.published_at >= %s and m.published_at < %s""", (source_id, start, end)).rowcount
+
+
+def timestamp_with_offset(value):
+    try:
+        timestamp = datetime.fromisoformat(value)
+    except ValueError as error:
+        raise argparse.ArgumentTypeError('Use an ISO 8601 timestamp with a UTC offset.') from error
+    if timestamp.utcoffset() is None:
+        raise argparse.ArgumentTypeError('Include a UTC offset in the timestamp.')
+    return timestamp
 
 
 def complete_job(db, job, rows):
@@ -121,9 +142,9 @@ def process_one(db, model, geocode):
     except (ValueError, OSError, URLError) as error:
         temporary = isinstance(error, (OSError, URLError)) or (
             isinstance(error, ExtractionAPIError) and (error.status == 429 or error.status >= 500))
-        # A public notice with malformed model references is regenerable. It
-        # must not become a permanent failure after a single worker attempt.
-        regenerable = job.get('media_type') == 'public_update' and isinstance(error, ValueError) and not isinstance(error, ExtractionAPIError)
+        # Fresh model output can recover from invalid quotes or public notice references.
+        regenerable = isinstance(error, EvidenceValidationError) or (
+            government and isinstance(error, ValueError) and not isinstance(error, ExtractionAPIError))
         retry = (temporary or regenerable) and job['attempts'] < MAX_ATTEMPTS
         delay = max(60 * 2 ** (job['attempts'] - 1), getattr(error, 'retry_after', 0))
         reason = ('Temporary extraction service failure; retry scheduled.' if retry else
@@ -149,6 +170,12 @@ def run(args):
     database = os.environ['DATABASE_URL']
     if urlparse(database).port == 6543:
         raise ValueError('Use a direct PostgreSQL or session-pooler connection, not transaction pooling.')
+    if getattr(args, 'retry_failed_source', None):
+        # Only transition failed rows. The active worker can claim them as usual.
+        with psycopg.connect(database) as db:
+            count = retry_failed_telegram(db, args.retry_failed_source, args.from_time, args.until)
+        print(f'Requeued {count} failed Telegram location jobs for source {args.retry_failed_source}.', flush=True)
+        return
     model = OpenAIExtractor(os.environ['OPENAI_MODEL'])
     if getattr(args, 'bootstrap_gazetteer', False) and not Path(args.gazetteer).is_file():
         print('Preparing worldwide geographic database; Telegram imports can continue during setup.', flush=True)
@@ -212,9 +239,22 @@ if __name__ == '__main__':
     parser.add_argument('--limit', type=int, help='Process at most this many due messages and exit')
     parser.add_argument('--reprocess-source', type=UUID,
                         help='Requeue completed/failed jobs for one source UUID (makes new extraction requests)')
+    parser.add_argument('--retry-failed-source', type=UUID,
+                        help='Queue only failed Telegram jobs for a source and exit')
+    parser.add_argument('--from', dest='from_time', type=timestamp_with_offset,
+                        help='Inclusive publication timestamp for --retry-failed-source')
+    parser.add_argument('--until', type=timestamp_with_offset,
+                        help='Exclusive publication timestamp for --retry-failed-source')
     args = parser.parse_args()
     if args.limit is not None and args.limit < 1:
         parser.error('--limit must be positive')
+    if args.retry_failed_source:
+        if not args.from_time or not args.until or args.from_time >= args.until:
+            parser.error('--retry-failed-source requires --from and a later --until')
+        if args.reprocess_source or args.once or args.limit or args.bootstrap_gazetteer:
+            parser.error('--retry-failed-source only queues jobs and cannot be combined with processing options')
+    elif args.from_time or args.until:
+        parser.error('--from and --until require --retry-failed-source')
     os.umask(0o077)
     try:
         run(args)

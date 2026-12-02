@@ -19,18 +19,31 @@ export default function SharedMap({ token, user }) {
   const [revision, setRevision] = useState(0);
   useEffect(() => {
     let active = true;
+    let retryTimer;
     if (!supabase) return;
-    supabase.rpc('read_map_share', { share_token: token, visit_id: visitId.current }).then(({ data, error }) => {
-      if (!active) return;
-      if (error) { setError(error.message); return; }
-      setError(''); setData(data);
-    }).catch(error => { if (active) setError(error.message); });
-    return () => { active = false; };
+    const load = async (retry = true) => {
+      try {
+        const { data, error } = await supabase.rpc('read_map_share', { share_token: token, visit_id: visitId.current });
+        if (error) throw error;
+        if (active) { setError(''); setData(data); }
+      } catch (error) {
+        if (!active) return;
+        if (error.code === '57014') {
+          setError(retry ? 'The shared map is taking longer to load. We’ll try again shortly.' : 'The shared map is taking longer to load. Try refreshing in a moment.');
+          if (retry) retryTimer = setTimeout(() => load(false), 3000);
+        } else {
+          setData(null);
+          setError(error.message);
+        }
+      }
+    };
+    load();
+    return () => { active = false; clearTimeout(retryTimer); };
   }, [token, user?.id, revision]);
   const rememberMap = () => sessionStorage.setItem('geomapper-return-share', token);
-  if (error || setupError) return <main className="gate section-wrap"><p role="alert">{error || setupError}</p><button className="button" onClick={() => setRevision(value => value + 1)}>Retry</button></main>;
+  if (setupError || (error && !data)) return <main className="gate section-wrap"><p role="status">{error || setupError}</p><button className="button" onClick={() => setRevision(value => value + 1)}>Retry</button></main>;
   if (!data) return <main className="gate section-wrap" role="status">Loading shared map…</main>;
   const points = data.events.map(eventMapPoint);
   const filterDescription = shareFilterDescription(data.filter_days);
-  return <main className="section-wrap page-content"><div className="page-heading"><span className="eyebrow">SHARED MAP</span><h1>{data.name}</h1><p>{data.snapshot ? `Snapshot shared ${new Date(data.shared_at).toLocaleString()}` : 'Current events from this shared map'} · {data.events.length} mapped locations</p>{filterDescription && <p>{filterDescription} · Event or observation dates; publication date when unknown.</p>}{data.snapshot ? <p><a href="#login" onClick={rememberMap}>Log in</a> or <a href="#signup" onClick={rememberMap}>create a free account</a> to see later updates within the shared date ranges.</p> : <button className="button small" onClick={() => setRevision(value => value + 1)}>Refresh events</button>}</div><div className="shared-map-canvas"><MapGraphic interactive points={points} shareToken={token} /></div>{!data.events.length && <p>No events have been uploaded for this view yet.</p>}<p className="muted">These are source reports. Geo Mapper does not independently verify them.</p></main>;
+  return <main className="section-wrap page-content"><div className="page-heading"><span className="eyebrow">SHARED MAP</span><h1>{data.name}</h1><p>{data.snapshot ? `Snapshot shared ${new Date(data.shared_at).toLocaleString()}` : 'Current events from this shared map'} · {data.events.length} mapped locations</p>{filterDescription && <p>{filterDescription} · Event or observation dates; publication date when unknown.</p>}{data.snapshot ? <p><a href="#login" onClick={rememberMap}>Log in</a> or <a href="#signup" onClick={rememberMap}>create a free account</a> to see later updates within the shared date ranges.</p> : <button className="button small" onClick={() => setRevision(value => value + 1)}>Refresh events</button>}{error && <p role="status">{error}</p>}</div><div className="shared-map-canvas"><MapGraphic interactive points={points} shareToken={token} /></div>{!data.events.length && <p>No events have been uploaded for this view yet.</p>}<p className="muted">These are source reports. Geo Mapper does not independently verify them.</p></main>;
 }

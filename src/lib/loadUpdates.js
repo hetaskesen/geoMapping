@@ -4,7 +4,7 @@ import { mergeUpdates, UPDATE_SECTIONS, updateMatchesSection } from './updates.j
 const SUMMARY_SIZE = 500;
 const PAGE_SIZE = 100;
 const SUMMARY_FIELDS = 'id,source_id,published_at,effective_at,events(occurred_at,latitude,longitude,location_assessment),location_jobs(status)';
-const POST_FIELDS = 'id,source_id,text,published_at,effective_at,url,media_type,events(id,message_id,title,occurred_at,latitude,longitude,location_assessment),location_jobs(status,error)';
+const POST_FIELDS = 'id,source_id,text,published_at,effective_at,url,media_type,events(id,message_id,title,occurred_at,latitude,longitude,location_assessment),location_jobs(status)';
 
 // Read lightweight metadata for exact window/filter counts, then fetch full text
 // only for the visible page. Filtering must happen before the 100-post page cut.

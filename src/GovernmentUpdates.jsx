@@ -59,8 +59,8 @@ export default function GovernmentUpdates({ sourceId, onRefresh }) {
     try {
       const { data, error } = await supabase.rpc('retry_public_update_locations', { target_source: sourceId });
       if (error) throw error;
-      setRetryMessage(`${data} failed location jobs queued for another attempt.`);
-    } catch (error) { setRetryMessage(error.message); }
+      setRetryMessage(`${data} ${data === 1 ? 'update' : 'updates'} queued for another location check.`);
+    } catch { setRetryMessage('Could not queue another location check. Please try again.'); }
     finally { setRetrying(false); }
   };
   useEffect(() => {
@@ -91,7 +91,7 @@ export default function GovernmentUpdates({ sourceId, onRefresh }) {
     {result.error && <p role="alert">{result.error}</p>}
     <p role="status">{result.jobs.filter(job => job.checked_at).length} / {providers.length} topic feeds checked. Counts below may overlap when a notice matches multiple topics.</p>
     {result.locations && <p>Location processing: {result.locations.queued} queued · {result.locations.running} processing · {result.locations.completed} processed</p>}
-    {result.locations?.failed > 0 && <button className="button outline small" disabled={retrying} onClick={retryLocations}>{retrying ? 'Queuing retries…' : 'Retry failed location jobs'}</button>}
+    {result.locations?.failed > 0 && <button className="button outline small" disabled={retrying} onClick={retryLocations}>{retrying ? 'Queuing updates…' : 'Recheck unavailable locations'}</button>}
     {retryMessage && <p role="status">{retryMessage}</p>}
     <button className="button outline small" disabled={!providers.length} onClick={() => onRefresh([...jobs.keys()])}>Refresh public updates</button>
     <p className="muted">Nationwide policies and updates without usable geography stay in Daily updates. Partial imports may omit notices or include only official titles and abstracts.</p>

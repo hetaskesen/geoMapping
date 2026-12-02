@@ -419,6 +419,8 @@ function Workspace({ notify, plan, requestedMapId, userId }) {
   const [mapId, setMapId] = useState(null);
   const [sources, setSources] = useState([]);
   const [events, setEvents] = useState([]);
+  const eventsMapId = useRef(null);
+  const [eventLoadError, setEventLoadError] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [loadError, setLoadError] = useState('');
@@ -472,12 +474,12 @@ function Workspace({ notify, plan, requestedMapId, userId }) {
     const load = async () => {
       if (pending) return;
       pending = true;
-      setLoadError('');
       try {
         const { data: savedMaps, error: mapError } = await supabase.from('maps').select('id,name').order('created_at');
         if (mapError) throw mapError;
         const current = savedMaps.find(item => item.id === requestedMapId);
-        let savedSources = []; let savedEvents = [];
+        let savedSources = []; const savedEvents = [];
+        let eventReadError = null;
         if (current) {
           const { data, error } = await supabase.from('sources').select('id,title,url,status,kind').eq('map_id', current.id).order('created_at');
           if (error) throw error;
@@ -489,7 +491,10 @@ function Workspace({ notify, plan, requestedMapId, userId }) {
                 .select('*,messages!inner(source_id,text,url,published_at,media_type)')
                 .in('messages.source_id', data.map(item => item.id))
                 .or(sourceHistoryFilter(data, historyDays, sourceHistoryDays, plan === 'Free', historyNow), { referencedTable: 'messages' }).order('id').range(offset, offset + 499);
-              if (eventError) throw eventError;
+              if (eventError) {
+                eventReadError = eventError;
+                break;
+              }
               savedEvents.push(...batch.filter(event => {
                 const days = historyDaysForSource(event.messages.source_id, historyDays, sourceHistoryDays, plan === 'Free');
                 const date = Date.parse(eventDate(event, event.messages));
@@ -500,13 +505,27 @@ function Workspace({ notify, plan, requestedMapId, userId }) {
           }
         }
         if (active) {
+          setLoadError('');
           setMaps(savedMaps); setMapId(current?.id || null);
           if (firstLoad) setName(current?.name || 'My event map');
           firstLoad = false;
           setSources(previous => JSON.stringify(previous) === JSON.stringify(savedSources) ? previous : savedSources);
-          setEvents(previous => JSON.stringify(previous) === JSON.stringify(savedEvents) ? previous : savedEvents);
+          setEventLoadError(Boolean(eventReadError));
+          if (eventReadError) {
+            if (eventsMapId.current !== current?.id) {
+              eventsMapId.current = null;
+              setEvents([]);
+            }
+          } else {
+            eventsMapId.current = current?.id ?? null;
+            setEvents(previous => JSON.stringify(previous) === JSON.stringify(savedEvents) ? previous : savedEvents);
+          }
         }
-      } catch (error) { if (active) setLoadError(error.message); }
+      } catch (error) {
+        if (active) setLoadError(error.code === '57014'
+          ? 'Your workspace is taking longer to load. We’ll check again shortly.'
+          : 'Could not load your workspace. We’ll check again shortly.');
+      }
       finally { pending = false; if (active) setLoading(false); }
     };
     load();
@@ -520,7 +539,7 @@ function Workspace({ notify, plan, requestedMapId, userId }) {
       const { data, error } = await supabase.from('maps').insert({ name: 'My event map' }).select('id,name').single();
       if (error) throw error;
       setMapId(data.id); location.hash = `workspace/${data.id}`; setReload(value => value + 1);
-    } catch (error) { setLoadError(error.message); }
+    } catch { notify('Could not create the map. Please try again.'); }
     finally { setBusy(false); }
   };
   const saveMapName = async () => {
@@ -615,7 +634,7 @@ function Workspace({ notify, plan, requestedMapId, userId }) {
     finally { setBusy(false); }
   };
   if (loading && !mapId) return <main className="gate section-wrap" role="status">Loading your maps and sources…</main>;
-  if (loadError) return <main className="gate section-wrap"><p role="alert">{loadError}</p><button className="button" onClick={() => setReload(value => value + 1)}>Retry</button></main>;
+  if (loadError && (!mapId || mapId !== requestedMapId)) return <main className="gate section-wrap"><p role="status">{loadError}</p><button className="button" onClick={() => setReload(value => value + 1)}>Retry</button></main>;
   if (shouldShowFeatureIntro({ loading, mapCount: maps.length, requestedMapId, dismissed: introDismissed })) return <FeatureSlideshow
     onDone={() => { setIntroDismissed(true); void createMap(); }}
     onSkip={() => setIntroDismissed(true)}
@@ -662,8 +681,8 @@ function Workspace({ notify, plan, requestedMapId, userId }) {
     </aside>
     <section className="map-workspace" aria-label="Map workspace">
       <div className="map-toolbar"><div className="map-breadcrumb"><a href="#workspace">My maps</a> <span>/</span><strong>{name || 'Untitled map'}</strong></div><button className="region-alert-trigger" onClick={() => setShowRegionAlerts(true)}>Regions &amp; alerts{regionAlerts.unread > 0 && <span>{regionAlerts.unread}</span>}</button><button className="button outline small" disabled={!canShare} title={canShare ? 'Share your map' : 'Sharing requires Individual or Business Premium'} onClick={() => { if (canShare) setShowSharing(true); }}>{canShare ? 'Share map' : 'Sharing · Premium only'}</button></div>
-      <div className="workspace-content"><div className="map-canvas"><MapGraphic key={mapId} interactive points={points} focusRequest={focusRequest} watchedRegions={regionAlerts.regions} selectingRegion={drawingRegion} selectedBounds={selectedRegion?.mapId === requestedMapId ? selectedRegion.bounds : null} onRegionSelect={handleRegionSelection} onCancelSelection={cancelRegionSelection} /><div className="map-status">{counts.messages} messages on map · {counts.positions} locations <button onClick={() => setReload(value => value + 1)}>Refresh</button></div>
-        {!counts.positions && !loadError && <div className="event-empty map-empty-summary"><Icon name="map" size={30} /><h2>{sources.length ? 'No mapped locations in this date range.' : 'Start with sources you trust.'}</h2><p>{sources.length ? 'Check Processing and Needs review in Daily updates. Select a source to check collection progress, or widen its history range.' : 'Choose public update topics, or connect Telegram in the sidebar and add a channel.'}</p>{!sources.length && <button className="button small" disabled={busy} onClick={() => setShowPublicData(true)}>Add public data <Icon name="plus" size={16} /></button>}</div>}
+      <div className="workspace-content"><div className="map-canvas"><MapGraphic key={mapId} interactive points={points} focusRequest={focusRequest} watchedRegions={regionAlerts.regions} selectingRegion={drawingRegion} selectedBounds={selectedRegion?.mapId === requestedMapId ? selectedRegion.bounds : null} onRegionSelect={handleRegionSelection} onCancelSelection={cancelRegionSelection} /><div className="map-status"><span role="status">{loadError || (eventLoadError ? 'Map locations are taking longer to load. We’ll check again shortly.' : `${counts.messages} messages on map · ${counts.positions} locations`)}</span> <button onClick={() => setReload(value => value + 1)}>Refresh</button></div>
+        {!counts.positions && !loadError && !eventLoadError && <div className="event-empty map-empty-summary"><Icon name="map" size={30} /><h2>{sources.length ? 'No mapped locations in this date range.' : 'Start with sources you trust.'}</h2><p>{sources.length ? 'Check Processing and Needs review in Daily updates. Select a source to check collection progress, or widen its history range.' : 'Choose public update topics, or connect Telegram in the sidebar and add a channel.'}</p>{!sources.length && <button className="button small" disabled={busy} onClick={() => setShowPublicData(true)}>Add public data <Icon name="plus" size={16} /></button>}</div>}
         {source && <div className={`place-card ${source.kind !== 'telegram' ? 'government-source-card' : ''}`}><button className="place-close" aria-label="Close source details" onClick={() => setSelectedId(null)}><Icon name="close" size={16} /></button><span className="eyebrow">SELECTED SOURCE</span><h3>{source.title}</h3><a className="source-url" href={source.url} target="_blank" rel="noreferrer">Open source ↗</a>{source.kind === 'public_updates' ? <GovernmentUpdates key={source.id} sourceId={source.id} onRefresh={topics => getPublicUpdates(topics).catch(() => {})} /> : source.kind === 'public_data' ? <PublicDataDetails key={source.id} source={source} /> : <TelegramMessages key={source.id} sourceId={source.id} />}<button className="reset-button" disabled={busy} onClick={() => removeSource(source.id)}>Remove source</button></div>}
 
       </div>

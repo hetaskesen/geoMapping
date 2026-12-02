@@ -67,6 +67,10 @@ Nationwide policy has no precise incident site. Do not invent one.
 """
 
 
+class EvidenceValidationError(ValueError):
+    """A model response could not be grounded in the source."""
+
+
 def validate_extraction(data, text):
     """Reject unsupported evidence, including otherwise schema-valid hallucinations."""
     def check(value, schema):
@@ -88,10 +92,10 @@ def validate_extraction(data, text):
     check(data, SCHEMA)
     for event in data["events"]:
         if event["evidence"] not in text:
-            raise ValueError("Event evidence is absent from source text")
+            raise EvidenceValidationError("Event evidence is absent from source text")
         for place in event["places"]:
             if place["evidence"] not in event["evidence"] or place["mention"] not in place["evidence"]:
-                raise ValueError("Place evidence is not grounded in event evidence")
+                raise EvidenceValidationError("Place evidence is not grounded in event evidence")
     return data
 
 

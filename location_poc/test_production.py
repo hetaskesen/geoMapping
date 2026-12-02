@@ -6,8 +6,8 @@ from urllib.error import URLError
 from uuid import uuid4
 
 from location_poc.production import prepare_events
-from location_poc.llm import validate_extraction
-from scripts.location_worker import ConfigurationRejected, process_one, requeue_source, run
+from location_poc.llm import EvidenceValidationError, validate_extraction
+from scripts.location_worker import ConfigurationRejected, process_one, requeue_source, run, timestamp_with_offset
 
 
 TEXT = 'Explosion in Erbil, Iraq.'
@@ -151,6 +151,41 @@ class ResolverTests(unittest.TestCase):
 
 
 class ConfigurationTests(unittest.TestCase):
+    def test_failed_source_retry_uses_only_database_and_exits_after_queueing(self):
+        db = Mock()
+        source = uuid4()
+        start = timestamp_with_offset('2026-11-18T00:00:00-05:00')
+        end = timestamp_with_offset('2026-12-02T00:00:00-05:00')
+        with patch.dict(os.environ, {'DATABASE_URL': 'postgresql://test:5432/test'}), \
+                patch('psycopg.connect') as connect, \
+                patch('scripts.location_worker.OpenAIExtractor') as extractor, \
+                patch('scripts.location_worker.GeoNamesGeocoder') as geocoder, \
+                patch('builtins.print'):
+            connect.return_value.__enter__.return_value = db
+            run(SimpleNamespace(retry_failed_source=source, from_time=start, until=end))
+        db.execute.assert_called_once()
+        query, params = db.execute.call_args.args
+        self.assertEqual(params, (source, start, end))
+        self.assertIn("j.status='failed'", query)
+        self.assertIn('m.published_at >= %s and m.published_at < %s', query)
+        extractor.assert_not_called()
+        geocoder.assert_not_called()
+
+    def test_telegram_evidence_failure_retries_then_stops_at_attempt_limit(self):
+        resolver = model()
+        resolver.side_effect = EvidenceValidationError('Event evidence is absent from source text')
+        db = Mock()
+        for attempt, expected in [(1, 'queued'), (5, 'failed')]:
+            db.execute.return_value.fetchone.return_value = {
+                'message_id': uuid4(), 'revision': 1, 'text': TEXT, 'attempts': attempt,
+                'published_at': timestamp_with_offset('2026-12-01T12:00:00-05:00'),
+            }
+            with patch('builtins.print'):
+                self.assertTrue(process_one(db, resolver, Mock()))
+            params = db.execute.call_args.args[1]
+            self.assertEqual(params[0], expected)
+            self.assertEqual(params[2], 60 * 2 ** (attempt - 1))
+
     def test_reprocessing_is_scoped_to_source_and_finished_jobs(self):
         db = Mock()
         source = uuid4()

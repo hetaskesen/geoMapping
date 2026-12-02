@@ -2,7 +2,7 @@ import { eventMapPoint, locationDisplay, newestFirst } from './locationDisplay.j
 
 export const UPDATE_SECTIONS = [
   ['all', 'All updates'], ['mapped', 'On map'], ['review', 'Needs review'],
-  ['general', 'General updates'], ['processing', 'Processing'], ['failed', 'Processing failed'],
+  ['general', 'General updates'], ['processing', 'Processing'], ['failed', 'Location unavailable'],
 ];
 
 export function updateSection(post) {
