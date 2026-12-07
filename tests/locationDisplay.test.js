@@ -70,3 +70,13 @@ test('publisher coordinates display directly without inventing a confidence perc
   assert.equal(display.low, false);
   assert.match(display.description, /supplied by the publisher/);
 });
+
+test('Telegram model coordinates display in latitude and longitude order with granularity', () => {
+  const display = locationDisplay(eventMapPoint({ title: 'Erbil, Iraq', latitude: 36.19, longitude: 44.01,
+    location_assessment: { precision: 'city', extraction_method: 'telegram_main_location_v1' },
+  }));
+  assert.equal(display.mode, 'uncertain');
+  assert.match(display.description, /Erbil, Iraq/);
+  assert.match(display.description, /Location precision: city/);
+  assert.match(display.description, /Model-supplied latitude and longitude: 36.19, 44.01/);
+});

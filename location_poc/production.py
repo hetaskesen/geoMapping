@@ -131,3 +131,21 @@ def prepare_events(message, extraction, geocode, model, include_planned=False, p
         rows.append({'title': event['summary'].strip()[:200], 'latitude': lat, 'longitude': lon,
                      'location_assessment': assessment})
     return rows
+
+
+def telegram_rows(location, model_name):
+    name = location['location_name']
+    if name is None:
+        return []
+    return [{
+        'title': name.strip()[:200].rstrip(),
+        'latitude': location['latitude'],
+        'longitude': location['longitude'],
+        'location_assessment': {
+            'mention': name,
+            'precision': location['granularity'],
+            'extraction_method': 'telegram_main_location_v1',
+            'model': model_name,
+            'resolution_status': 'model_coordinates' if location['latitude'] is not None else 'unresolved',
+        },
+    }]

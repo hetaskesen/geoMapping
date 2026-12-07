@@ -1,4 +1,4 @@
-"""Convert Supabase Telegram messages into evidence-linked geographic events."""
+"""Extract locations for queued Supabase messages."""
 import argparse
 from contextlib import closing
 from datetime import datetime
@@ -14,8 +14,8 @@ from uuid import UUID
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from location_poc.gazetteer import GeoNamesGeocoder, build_database
-from location_poc.llm import EvidenceValidationError, ExtractionAPIError, OpenAIExtractor, validate_extraction
-from location_poc.production import prepare_events
+from location_poc.llm import ExtractionAPIError, OpenAIExtractor, validate_extraction
+from location_poc.production import prepare_events, telegram_rows
 
 LOCK = 784192037
 MAX_ATTEMPTS = 5
@@ -87,16 +87,22 @@ def process_one(db, model, geocode):
         return False
     try:
         text = job['text']
+        if job['media_type'] != 'public_update':
+            rows = telegram_rows(model(text), model.model)
+            if complete_job(db, job, rows):
+                status = rows[0]['location_assessment']['resolution_status'] if rows else 'no_location'
+                print(f"Location job {job['message_id']}: {status}.", flush=True)
+            else:
+                print(f"Location job {job['message_id']}: superseded by edit/deletion.", flush=True)
+            return True
         if len(text) > 20000:
             raise ValueError('Message exceeds extraction size limit')
-        government = job.get('media_type') == 'public_update'
-        context = {'published_at': job['published_at'].isoformat()}
-        if government:
-            context['date_basis'] = 'publication_date'
         # Send the whole post so the model can separate events using context.
         extraction = {'events': []}
         if text.strip():
-            extraction = validate_extraction(model(text, **context), text)
+            extraction = validate_extraction(
+                model(text, published_at=job['published_at'].isoformat(), date_basis='publication_date'), text
+            )
 
         events = extraction['events']
         place_count = sum(len(event['places']) for event in events)
@@ -106,12 +112,11 @@ def process_one(db, model, geocode):
         # Look up event sites and keep unresolved sites for review.
         rows = prepare_events(
             job, extraction, geocode, model,
-            include_planned=government, public_updates=government,
+            include_planned=True, public_updates=True,
         )
-        if government:
-            for row in rows:
-                row['location_assessment']['date_basis'] = 'publication_date'
-                row['location_assessment']['extraction_method'] = 'source_indexed_v1'
+        for row in rows:
+            row['location_assessment']['date_basis'] = 'publication_date'
+            row['location_assessment']['extraction_method'] = 'source_indexed_v1'
         saved = complete_job(db, job, rows)
         if saved:
             mapped = sum(row['latitude'] is not None and row['longitude'] is not None for row in rows)
@@ -125,7 +130,7 @@ def process_one(db, model, geocode):
                 timing = event['time_status']
                 if event['assertion'] == 'denied':
                     category = 'denied'
-                elif timing == 'historical' or (timing == 'planned' and not government):
+                elif timing == 'historical':
                     category = timing
                 elif not any(place['role'] == 'event_site' for place in event['places']):
                     category = 'no_event_site'
@@ -142,9 +147,8 @@ def process_one(db, model, geocode):
     except (ValueError, OSError, URLError) as error:
         temporary = isinstance(error, (OSError, URLError)) or (
             isinstance(error, ExtractionAPIError) and (error.status == 429 or error.status >= 500))
-        # Fresh model output can recover from invalid quotes or public notice references.
-        regenerable = isinstance(error, EvidenceValidationError) or (
-            government and isinstance(error, ValueError) and not isinstance(error, ExtractionAPIError))
+        # Fresh model output can recover from invalid structured responses.
+        regenerable = isinstance(error, ValueError) and not isinstance(error, ExtractionAPIError)
         retry = (temporary or regenerable) and job['attempts'] < MAX_ATTEMPTS
         delay = max(60 * 2 ** (job['attempts'] - 1), getattr(error, 'retry_after', 0))
         reason = ('Temporary extraction service failure; retry scheduled.' if retry else

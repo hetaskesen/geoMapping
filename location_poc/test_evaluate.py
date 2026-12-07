@@ -78,31 +78,21 @@ class EvaluationTests(unittest.TestCase):
         self.assertEqual(report['event_recall'], 0.5)
         self.assertEqual(len(report['details'][0]['missed_events']), 1)
 
-    def test_production_missing_taxonomy_is_unavailable_and_resolution_error_preserves_extraction(self):
+    def test_production_capture_preserves_all_four_fields_and_reports_coverage(self):
         labels = self.subset(224832)
         record = labels['records'][0]
-        event = copy.deepcopy(record['expected']['events'][0])
-        event['summary'] = 'Reported island attack'
-        for key in ('key', 'evidence_span', 'event_type', 'topic', 'kind'):
-            event.pop(key)
-        for place in event['places']:
-            for key in ('span', 'lookup_name'):
-                place.pop(key)
-            place['evidence'] = event['evidence']
-        model = Mock(return_value={'events': [event]})
+        location = dict(location_name='Qeshm Island, Iran', latitude=26.8, longitude=55.9, granularity='site')
+        model = Mock(return_value=location)
         model.model = 'test'
         request = model.request
-        result = capture_one(record, labels['records'], 'production', model,
-                             Mock(side_effect=ValueError('lookup failed')))
-        self.assertEqual(result['status'], 'error')
-        self.assertEqual(result['raw_extraction']['events'], [event])
-        self.assertEqual(result['trace'][0]['stage'], 'gazetteer')
+        result = capture_one(record, labels['records'], 'production', model)
+        self.assertEqual(result['status'], 'ok')
+        self.assertEqual(result['raw_extraction'], location)
+        self.assertEqual(result['rows'][0]['latitude'], location['latitude'])
         self.assertIs(model.request, request)
-        report = score(labels, {'results': [result]})
-        self.assertEqual(report['event_recall'], 1)
-        self.assertIsNone(report['dimensions']['topic']['accuracy'])
-        self.assertEqual(report['dimensions']['topic']['unavailable'], 1)
-        self.assertEqual(report['totals']['stage_errors'], 1)
+        report = score(labels, {'results': [result], 'output_format': 'telegram_main_location_v1'})
+        self.assertEqual(report['totals'], {'mapped': 1})
+        self.assertEqual(report['details'][0]['raw_extraction'], location)
 
     def test_semantic_requests_include_reply_context_but_no_expected_labels(self):
         record = self.subset(224831)['records'][0]

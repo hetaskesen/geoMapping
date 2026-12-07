@@ -6,7 +6,7 @@ from urllib.error import URLError
 from uuid import uuid4
 
 from location_poc.production import prepare_events
-from location_poc.llm import EvidenceValidationError, validate_extraction
+from location_poc.llm import OpenAIExtractor, TELEGRAM_LOCATION_SCHEMA, validate_extraction
 from scripts.location_worker import ConfigurationRejected, process_one, requeue_source, run, timestamp_with_offset
 
 
@@ -171,20 +171,48 @@ class ConfigurationTests(unittest.TestCase):
         extractor.assert_not_called()
         geocoder.assert_not_called()
 
-    def test_telegram_evidence_failure_retries_then_stops_at_attempt_limit(self):
-        resolver = model()
-        resolver.side_effect = EvidenceValidationError('Event evidence is absent from source text')
+    @patch.dict('os.environ', {'OPENAI_API_KEY': 'test-key'})
+    def test_telegram_location_failure_retries_then_stops_at_attempt_limit(self):
+        resolver = OpenAIExtractor('test-model')
+        resolver.request = Mock(return_value={'location_name': 'Erbil, Iraq', 'granularity': 'city',
+                                              'latitude': 36.19, 'longitude': None})
         db = Mock()
         for attempt, expected in [(1, 'queued'), (5, 'failed')]:
             db.execute.return_value.fetchone.return_value = {
                 'message_id': uuid4(), 'revision': 1, 'text': TEXT, 'attempts': attempt,
-                'published_at': timestamp_with_offset('2026-12-01T12:00:00-05:00'),
+                'media_type': None,
             }
             with patch('builtins.print'):
                 self.assertTrue(process_one(db, resolver, Mock()))
             params = db.execute.call_args.args[1]
             self.assertEqual(params[0], expected)
             self.assertEqual(params[2], 60 * 2 ** (attempt - 1))
+
+    @patch.dict('os.environ', {'OPENAI_API_KEY': 'test-key'})
+    def test_telegram_job_saves_only_the_main_location(self):
+        resolver = OpenAIExtractor('test-model')
+        db = Mock()
+        job = {'message_id': 1, 'text': TEXT, 'media_type': 'photo'}
+        db.execute.return_value.fetchone.return_value = job
+        for name, granularity, lat, lon in [
+            ('Erbil, Iraq', 'city', 36.19, 44.01),
+            ('Erbil, Iraq', 'city', None, None),
+            (None, None, None, None),
+        ]:
+            with self.subTest(name=name, latitude=lat):
+                resolver.request = Mock(return_value=dict(location_name=name, granularity=granularity,
+                                                          latitude=lat, longitude=lon))
+                geocode = Mock()
+                with patch('scripts.location_worker.complete_job') as save, patch('builtins.print'):
+                    self.assertTrue(process_one(db, resolver, geocode))
+                self.assertEqual(resolver.request.call_args.args[:2], (f'Post:\n{TEXT}', TELEGRAM_LOCATION_SCHEMA))
+                geocode.assert_not_called()
+                rows = save.call_args.args[2]
+                self.assertEqual(len(rows), int(name is not None))
+                if name:
+                    self.assertEqual((rows[0]['latitude'], rows[0]['longitude']), (lat, lon))
+                    self.assertEqual(rows[0]['location_assessment']['precision'], granularity)
+                    self.assertEqual(rows[0]['location_assessment']['mention'], name)
 
     def test_reprocessing_is_scoped_to_source_and_finished_jobs(self):
         db = Mock()
@@ -235,7 +263,8 @@ class WorkerIntegrationTests(unittest.TestCase):
         return self.db.execute('select * from public.location_jobs where message_id=%s', (self.message,)).fetchone()
 
     def test_processing_is_repeatable_and_unchanged_imports_do_not_requeue(self):
-        resolver = model()
+        resolver = Mock(return_value=dict(location_name='Erbil, Iraq', granularity='city',
+                                          latitude=36.19, longitude=44.01), model='test-model')
         self.assertTrue(process_one(self.db, resolver, lambda _: [CANDIDATE]))
         self.assertEqual(self.job()['status'], 'completed')
         self.assertFalse(process_one(self.db, resolver, lambda _: [CANDIDATE]))
@@ -258,13 +287,14 @@ class WorkerIntegrationTests(unittest.TestCase):
         self.assertEqual(resolver.call_args.kwargs['date_basis'], 'publication_date')
 
     def test_edit_invalidates_old_events_and_blocks_inflight_stale_results(self):
-        resolver = model()
+        resolver = Mock(return_value=dict(location_name='Erbil, Iraq', granularity='city',
+                                          latitude=36.19, longitude=44.01), model='test-model')
         process_one(self.db, resolver, lambda _: [CANDIDATE])
         self.db.execute('update public.messages set text=%s where id=%s', (TEXT + ' Updated.', self.message))
         self.assertEqual(self.db.execute('select count(*) as n from public.events where message_id=%s', (self.message,)).fetchone()['n'], 0)
         def edit_while_reading(text, **kwargs):
             self.db.execute('update public.messages set text=%s where id=%s', ('New evidence.', self.message))
-            return extraction()
+            return dict(location_name='Erbil, Iraq', granularity='city', latitude=36.19, longitude=44.01)
         resolver.side_effect = edit_while_reading
         process_one(self.db, resolver, lambda _: [CANDIDATE])
         self.assertEqual(self.job()['status'], 'queued')
@@ -272,16 +302,18 @@ class WorkerIntegrationTests(unittest.TestCase):
         self.assertEqual(self.db.execute('select count(*) as n from public.events where message_id=%s', (self.message,)).fetchone()['n'], 0)
 
     def test_deletion_during_extraction_does_not_resurrect_events(self):
-        resolver = model()
+        resolver = Mock(return_value=dict(location_name='Erbil, Iraq', granularity='city',
+                                          latitude=36.19, longitude=44.01), model='test-model')
         def delete_while_reading(text, **kwargs):
             self.db.execute('delete from public.sources where id=%s', (self.source,))
-            return extraction()
+            return dict(location_name='Erbil, Iraq', granularity='city', latitude=36.19, longitude=44.01)
         resolver.side_effect = delete_while_reading
         process_one(self.db, resolver, lambda _: [CANDIDATE])
         self.assertIsNone(self.job())
 
     def test_temporary_errors_retry_durably_and_stop_after_five_attempts(self):
-        resolver = model()
+        resolver = Mock(return_value=dict(location_name='Erbil, Iraq', granularity='city',
+                                          latitude=36.19, longitude=44.01), model='test-model')
         resolver.side_effect = URLError('offline')
         for attempt in range(1, 6):
             process_one(self.db, resolver, Mock())

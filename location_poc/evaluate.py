@@ -1,7 +1,7 @@
 """Local, draft-label evaluation. No database writes; network only in capture mode.
 
 python -m location_poc.evaluate validate
-python -m location_poc.evaluate capture --engine production --model MODEL --gazetteer PATH --limit 5 --output /tmp/kfn-run.json
+python -m location_poc.evaluate capture --engine production --model MODEL --limit 5 --output /tmp/kfn-run.json
 python -m location_poc.evaluate score --predictions /tmp/kfn-run.json --allow-partial --output /tmp/kfn-score.json
 
 The semantic engine is an experimental candidate, not the deployed extractor.
@@ -346,10 +346,10 @@ def context_for(record, records):
              (group is not None and other['context']['grouped_id'] == group))]
 
 
-def capture_one(record, records, engine, model, geocode=None):
+def capture_one(record, records, engine, model):
     """Preserve successful stages even if a later stage fails. No expected labels sent."""
-    from .llm import ExtractionAPIError, validate_extraction
-    from .production import prepare_events
+    from .llm import ExtractionAPIError
+    from .production import telegram_rows
     result = {'message_id': record['message_id'], 'text_sha256': record['text_sha256'],
               'trace': [], 'status': 'ok'}
     original_request = model.request
@@ -360,12 +360,6 @@ def capture_one(record, records, engine, model, geocode=None):
         response = original_request(text, schema, instructions)
         entry['response'] = response
         return response
-    def lookup(query):
-        entry = {'stage': 'gazetteer', 'query': query}
-        result['trace'].append(entry)
-        candidates = geocode(query)
-        entry['candidates'] = candidates
-        return candidates
     model.request = request
     try:
         if engine == 'semantic':
@@ -376,14 +370,9 @@ def capture_one(record, records, engine, model, geocode=None):
             result['raw_extraction'] = response
             apply_semantic_validation(result, record, records)
         else:
-            # Mirror the deployed worker's extraction and resolver, including
-            # its current lack of reply/album context and event taxonomy.
-            response = model(record['text'], published_at=record['published_at']) if record['text'].strip() else {'events': []}
+            response = model(record['text'])
             result['raw_extraction'] = response
-            validate_extraction(response, record['text'])
-            result['prediction'] = response
-            require(geocode is not None, 'Production capture requires a gazetteer')
-            result['rows'] = prepare_events({'text': record['text']}, response, lookup, model)
+            result['rows'] = telegram_rows(response, model.model)
     except (ValueError, OSError) as error:
         result['status'] = 'error'
         result['error'] = f'{type(error).__name__}: {error}'
@@ -435,6 +424,31 @@ def score(labels, run, allow_partial=False):
     require(allow_partial or set(ids) == expected_ids,
             'Run is incomplete; use --allow-partial to explicitly score a subset')
     predictions = {r['message_id']: r for r in results}
+    if run.get('output_format') == 'telegram_main_location_v1':
+        from .llm import validate_telegram_location
+        counts = Counter()
+        details = []
+        for record in labels['records']:
+            captured = predictions.get(record['message_id'])
+            if captured is None:
+                continue
+            require(captured['text_sha256'] == record['text_sha256'], 'Prediction refers to different source text')
+            if captured.get('status') == 'error':
+                counts['stage_errors'] += 1
+            else:
+                location = validate_telegram_location(captured.get('raw_extraction'))
+                if location['location_name'] is None:
+                    counts['no_location'] += 1
+                elif location['latitude'] is None:
+                    counts['unresolved'] += 1
+                else:
+                    counts['mapped'] += 1
+            details.append({key: captured[key] for key in ('message_id', 'raw_extraction', 'error') if key in captured})
+        return {'benchmark_status': labels['status'], 'engine': run.get('engine'),
+                'posts_total': len(expected_ids), 'posts_scored': len(results),
+                'omitted_post_ids': sorted(expected_ids - set(ids)), 'totals': dict(counts),
+                'limitations': ['Coverage counts only. The benchmark labels describe individual events and evidence spans.'],
+                'details': details}
     totals = Counter()
     dimensions = {field: Counter() for field in ('post_kind', 'event_type', 'topic', 'kind', 'time_status', 'assertion', 'role', 'precision')}
     details = []
@@ -519,7 +533,7 @@ def main():
     capture = commands.add_parser('capture', help='Explicitly make new API requests; no database writes')
     capture.add_argument('--engine', choices=('production', 'semantic'), required=True)
     capture.add_argument('--model', required=True)
-    capture.add_argument('--gazetteer', type=Path)
+    capture.add_argument('--gazetteer', type=Path, help=argparse.SUPPRESS)
     capture.add_argument('--limit', type=int)
     capture.add_argument('--ids', help='Comma-separated database message IDs')
     capture.add_argument('--output', type=Path, required=True)
@@ -546,13 +560,10 @@ def main():
             write_new(args.output, report)
             print(json.dumps({k: v for k, v in report.items() if k != 'details'}, indent=2))
         else:
-            from contextlib import ExitStack, closing
-            from .gazetteer import GeoNamesGeocoder
             from .llm import OpenAIExtractor
             require(not args.output.exists(), 'Output already exists')
             require(args.output.parent.is_dir(), 'Output parent directory does not exist')
             require(args.limit is None or args.limit > 0, 'Limit must be positive')
-            require(args.engine != 'production' or args.gazetteer, 'Production engine requires --gazetteer')
             records = labels['records']
             if args.ids:
                 selected = {int(value) for value in args.ids.split(',')}
@@ -560,20 +571,20 @@ def main():
                 records = [r for r in records if r['message_id'] in selected]
             if args.limit:
                 records = records[:args.limit]
-            with ExitStack() as stack:
-                geocode = stack.enter_context(closing(GeoNamesGeocoder(args.gazetteer))) if args.engine == 'production' else None
-                model = OpenAIExtractor(args.model)
-                run = {'engine': args.engine, 'model': args.model, 'benchmark_version': labels['version'],
-                       'started_at': datetime.now(timezone.utc).isoformat(), 'results': []}
-                write_new(args.output, run)
-                for record in records:
-                    result = capture_one(record, labels['records'], args.engine, model, geocode)
-                    run['results'].append(result)
-                    save_progress(args.output, run)
-                    print(f"{record['message_id']}: {result['status']}", flush=True)
-                    if result.get('api_status') in (400, 401, 403, 404, 429):
-                        print('Stopping after API configuration/rate-limit error; saved partial run.', flush=True)
-                        break
+            model = OpenAIExtractor(args.model)
+            run = {'engine': args.engine, 'model': args.model, 'benchmark_version': labels['version'],
+                   'started_at': datetime.now(timezone.utc).isoformat(), 'results': []}
+            if args.engine == 'production':
+                run['output_format'] = 'telegram_main_location_v1'
+            write_new(args.output, run)
+            for record in records:
+                result = capture_one(record, labels['records'], args.engine, model)
+                run['results'].append(result)
+                save_progress(args.output, run)
+                print(f"{record['message_id']}: {result['status']}", flush=True)
+                if result.get('api_status') in (400, 401, 403, 404, 429):
+                    print('Stopping after API configuration/rate-limit error; saved partial run.', flush=True)
+                    break
     except (ValueError, OSError, KeyError, TypeError) as error:
         parser.exit(1, f'Evaluation failed: {error}\n')
 

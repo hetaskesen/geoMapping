@@ -78,6 +78,7 @@ export function locationDisplay(point, threshold = DEFAULT_LOCATION_THRESHOLD) {
   const percent = Number.isFinite(assessment.percent) && assessment.percent >= 0
     && assessment.percent <= 100 ? assessment.percent : null;
   const calibrated = assessment.calibrated === true;
+  const telegramLocation = assessment.extraction_method === 'telegram_main_location_v1';
   const publisherCoordinates = assessment.extraction_method === 'publisher_coordinates_v1' && assessment.resolution_status === 'source_coordinates';
   const score = publisherCoordinates ? 'Location supplied by the publisher' : percent === null ? 'Location confidence not assessed'
     : `${calibrated ? 'Location confidence' : 'Location evidence score'}: ${percent}%${calibrated ? '' : ' (uncalibrated)'}`;
@@ -89,6 +90,7 @@ export function locationDisplay(point, threshold = DEFAULT_LOCATION_THRESHOLD) {
     : publisherCoordinates || (assessment.precision === 'site' && calibrated && !low) ? 'point' : 'uncertain';
   const precision = typeof assessment.precision === 'string' ? assessment.precision : 'unknown';
   const notes = [score, `Location precision: ${precision}`];
+  if (telegramLocation && coordinate) notes.push(`Model-supplied latitude and longitude: ${point.coordinates[1]}, ${point.coordinates[0]}`);
   if (low) notes.push(calibrated && percent !== null && percent < 50
     ? 'Location match is more likely incorrect than correct; review required.'
     : 'Location uncertain; this match may be incorrect.');

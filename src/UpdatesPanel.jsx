@@ -85,6 +85,8 @@ export default function UpdatesPanel({ sources, historyFilter, historyWindows, r
           const bucket = updateSection(post);
           const job = Array.isArray(post.location_jobs) ? post.location_jobs[0] : post.location_jobs;
           const mapped = (post.events || []).filter(event => locationDisplay(eventMapPoint(event)).mode !== 'unmapped');
+          const unresolved = (post.events || []).find(event => event.location_assessment?.extraction_method === 'telegram_main_location_v1'
+            && event.latitude == null && event.longitude == null)?.location_assessment;
           const label = UPDATE_SECTIONS.find(([key]) => key === bucket)[1];
           return <article key={post.id} className="update-card">
             <div className="update-meta"><strong>{sourceNames.get(post.source_id) || 'Source'}</strong>
@@ -96,6 +98,7 @@ export default function UpdatesPanel({ sources, historyFilter, historyWindows, r
             {bucket === 'general' && <p className="update-note">No mapped event location is recorded for this message.</p>}
             {bucket === 'processing' && <p className="update-note">{job?.status === 'running' ? 'Finding event locations now.' : 'Waiting for location processing.'} This panel updates automatically.</p>}
             {bucket === 'review' && <p className="update-note">Some location, assertion or timing details need review.</p>}
+            {unresolved && <p className="update-note">{unresolved.mention} ({unresolved.precision}) · Coordinates unavailable</p>}
             <div className="update-actions">
               {mapped.map(event => <span key={event.id} className="update-location-actions"><button onClick={() => onShowLocation(eventMapPoint({ ...event, messages: post }))}>Show {event.location_assessment?.mention || 'location'}</button><button className="location-correction-trigger" aria-label={`Incorrect region for ${event.location_assessment?.mention || event.title}`} onClick={() => setCorrectionReport(eventMapPoint({ ...event, messages: post }))}>Incorrect region</button></span>)}
               {post.url?.startsWith('https://') && <a href={post.url} target="_blank" rel="noreferrer">Original source ↗</a>}
