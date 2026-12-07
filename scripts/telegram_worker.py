@@ -53,9 +53,17 @@ def schedule_refreshes(db, interval):
         from public.telegram_imports j
         join public.sources s on s.id=j.source_id
         join public.maps m on m.id=s.map_id
+        join public.profiles p on p.id=m.owner_id
         join private.telegram_connections c on c.owner_id=m.owner_id and c.id=j.connection_id
         where j.status='completed'
           and j.finished_at <= now() - (%s * interval '1 second')
+          and (p.testing_premium_granted_at is null or exists (
+              select 1 from public.user_events e
+              where e.user_id=m.owner_id
+                and e.occurred_at >= now() - interval '72 hours'
+                and (e.event_name='signed_in'
+                     or (e.event_name='map_viewed' and e.properties->>'view'='owned'))
+          ))
           and not exists (select 1 from public.telegram_imports newer
               where newer.source_id=j.source_id
                 and (newer.created_at > j.created_at or newer.status in ('queued','running')))

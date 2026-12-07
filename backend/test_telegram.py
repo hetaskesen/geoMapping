@@ -275,6 +275,26 @@ class AccountIntegrationTests(unittest.TestCase):
         schedule_refreshes(self.db, 300)
         self.assertEqual(self.db.execute('select count(*) from public.telegram_imports where source_id=(select source_id from public.telegram_imports where id=%s)', (job_id,)).fetchone()[0], 2)
 
+    def test_automatic_refresh_pauses_inactive_testers_and_resumes_after_activity(self):
+        self.connect()
+        job_id = self.queue()
+        self.db.execute("update public.profiles set testing_premium_granted_at=now()-interval '4 days' where id=%s", (OWNER,))
+        self.db.execute("""update public.telegram_imports set status='completed', finished_at=now()-interval '10 minutes'
+            where id=%s""", (job_id,))
+        self.db.execute("""insert into public.user_events(user_id,event_name,occurred_at,properties) values
+            (%s,'signed_in',now()-interval '73 hours','{}'),
+            (%s,'map_viewed',now(),'{"view":"shared"}')""", (OWNER, OWNER))
+
+        schedule_refreshes(self.db, 300)
+        self.assertEqual(self.db.execute("""select count(*) from public.telegram_imports where status='queued'
+            and source_id=(select source_id from public.telegram_imports where id=%s)""", (job_id,)).fetchone()[0], 0)
+
+        self.db.execute("""insert into public.user_events(user_id,event_name,properties)
+            values (%s,'map_viewed','{"view":"owned"}')""", (OWNER,))
+        schedule_refreshes(self.db, 300)
+        self.assertEqual(self.db.execute("""select count(*) from public.telegram_imports where status='queued'
+            and source_id=(select source_id from public.telegram_imports where id=%s)""", (job_id,)).fetchone()[0], 1)
+
     def test_temporary_failure_waits_then_recovers_on_restart(self):
         self.connect()
         job_id = self.queue()
